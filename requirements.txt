@@ -2,11 +2,9 @@
 numpy>=1.26
 cryptography>=42.0
 torch>=2.2
+scikit-learn>=1.5
+matplotlib>=3.8
 
 # CPU-only install of torch (smaller download, no CUDA):
 #   uv pip install torch --index-url https://download.pytorch.org/whl/cpu
 #   (or)  pip install torch --index-url https://download.pytorch.org/whl/cpu
-
-# Server machine only, optional: automatic metrics.png at the end of a run.
-# Clients do not need it; without it the server still completes the run.
-#   pip install matplotlib
