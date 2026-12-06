@@ -62,7 +62,19 @@ def main():
             assert page.locator('#experiment-topology .flow-active').count()==0
             assert 'Aporte validado' in page.locator('#experiment-topology').inner_text()
             page.locator('#topology-round').select_option('latest')
-            page.screenshot(path=str(args.output/'topology-centralized.png'),full_page=False)
+            assert page.locator('#phase-pipeline .pipeline-step').count()==4
+            assert page.locator('#network-telemetry .network-stat').count()==4
+            page.locator('#presentation-toggle').click()
+            assert page.locator('body').evaluate("e=>e.classList.contains('focus-mode')")
+            assert not page.locator('.sidebar').is_visible()
+            page.keyboard.press('Escape')
+            assert page.locator('.sidebar').is_visible()
+            page.locator('#motion-toggle').click()
+            assert page.locator('#motion-toggle').get_attribute('aria-pressed')=='false'
+            page.locator('#motion-toggle').click()
+            assert page.locator('#motion-toggle').get_attribute('aria-pressed')=='true'
+            checks.append('presentation controls and motion toggle')
+            page.screenshot(path=str(args.output/'topology-centralized.png'),full_page=False,animations='disabled')
             checks.append('overview topology and recorded round playback')
             page.get_by_role('button',name='Loss',exact=True).click()
             assert 'Loss de test' in page.locator('#chart-caption').inner_text()
@@ -95,9 +107,10 @@ def main():
             page.screenshot(path=str(args.output/'delegated.png'),full_page=False)
             page.get_by_role('button',name='Vista general',exact=False).click()
             page.locator('#topology-round').select_option('1')
+            assert page.locator('#phase-pipeline .pipeline-step').count()==5
             assert 'Agregador c' in page.locator('#experiment-topology').inner_text()
             assert 'No hay P2P directo' in page.locator('#topology-caption').inner_text()
-            page.screenshot(path=str(args.output/'topology-delegated.png'),full_page=False)
+            page.screenshot(path=str(args.output/'topology-delegated.png'),full_page=False,animations='disabled')
             checks.append('delegated elections and measured candidates')
             page.get_by_role('button',name='Distribución de datos',exact=False).click()
             page.locator('#dataset-inventory tbody tr').first.wait_for()
@@ -135,6 +148,12 @@ def main():
             page.get_by_role('button',name='Actualizar ahora').click()
             page.wait_for_function("document.querySelector('#connection').textContent==='Monitor conectado'")
             checks.append('connection failure and recovery')
+            page.emulate_media(reduced_motion='reduce')
+            page.wait_for_function("document.querySelector('#motion-toggle').getAttribute('aria-pressed')==='false'")
+            assert page.locator('body').evaluate("e=>e.classList.contains('motion-disabled')")
+            assert page.locator('#experiment-topology animateMotion').count()==0
+            page.emulate_media(reduced_motion='no-preference')
+            checks.append('system reduced motion preference')
             page.set_viewport_size({'width':1512,'height':1000})
             page.get_by_role('button',name='Vista general',exact=False).click()
             variations=set()

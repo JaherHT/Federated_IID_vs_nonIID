@@ -143,21 +143,36 @@ navegador con `python -m playwright install chromium` si aún no está disponibl
 ## Grafo de cada experimento
 
 La vista general muestra todos los clientes registrados, el coordinador y el
-agregador de la ronda. Se adapta a CenFL y al c?lculo delegado con relay central,
-para los cuatro datasets, IID o Dirichlet, FedAvg o logits, los tres m?todos de
-agregaci?n y las tres pol?ticas de elecci?n. En logits incluye el conjunto p?blico.
-Las etiquetas muestran la configuraci?n registrada, incluido ? cuando corresponde.
+agregador de la ronda. Se adapta a CenFL y al cálculo delegado con relay central,
+para los cuatro datasets, IID o Dirichlet, FedAvg o logits, los tres métodos de
+agregación y las tres políticas de elección. En logits incluye el conjunto público.
+Las etiquetas muestran la configuración registrada, incluido α cuando corresponde.
 
-El selector ?Ronda del grafo? permite consultar aportes y elecciones de una ronda
-anterior. ?Ahora ? en vivo? sigue la ?ltima observaci?n. Las ejecuciones guardadas
-se identifican como hist?ricas. Los colores usan estados y aportes registrados;
-las flechas describen el flujo l?gico, no tr?fico de paquetes medido. No se dibujan
-enlaces P2P ni arquitecturas futuras que el backend todav?a no registra.
+El selector «Ronda del grafo» permite consultar aportes y elecciones de una ronda
+anterior. «Ahora · en vivo» sigue la última observación. Las ejecuciones guardadas
+se identifican como históricas. Los colores usan estados y aportes registrados;
+las flechas describen el flujo lógico, no tráfico de paquetes medido. No se dibujan
+enlaces P2P ni arquitecturas futuras que el backend todavía no registra.
 
 
-En vivo, las flechas avanzan en la direcci?n de los env?os observados y los nodos
-pulsan mientras entrenan o agregan. El servidor conserva las ?ltimas 100 fases con
+En vivo, las flechas avanzan en la dirección de los envíos observados y los nodos
+pulsan mientras entrenan o agregan. El servidor conserva las últimas 100 fases con
 su ronda y marca de tiempo: permite visualizar durante 3 segundos operaciones que
 terminan entre consultas del monitor (cada 1,5 s). No se mide cada paquete TCP.
-Las animaciones se detienen en hist?ricos, al terminar, al expirar el heartbeat o
-al perder conexi?n con el monitor. Se respeta la preferencia de movimiento reducido.
+Las animaciones se detienen en históricos, al terminar, al expirar el heartbeat o
+al perder conexión con el monitor. Se respeta la preferencia de movimiento reducido.
+
+## Presentación y movimiento
+
+El monitor incluye mini gráficas en las métricas, un mapa con partículas en los
+enlaces activos, el progreso global, las fases registradas de cada ronda y las
+últimas transiciones con su hora. Los bytes enviados y recibidos son acumulados
+de tramas de aplicación hasta la última evaluación registrada, no una tasa de red.
+
+«Modo presentación» amplía el espacio para el experimento y oculta la navegación.
+Para salir pulsa el mismo botón o Escape. «Movimiento activado» permite detener las
+animaciones sin interrumpir el entrenamiento ni la actualización de los valores.
+La preferencia de movimiento reducido del sistema tiene prioridad.
+
+Después de actualizar este código, reinicia el proceso del dashboard para habilitar
+la hoja de estilos local `studio.css`, y recarga el navegador con Ctrl+F5.

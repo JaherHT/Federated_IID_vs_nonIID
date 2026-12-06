@@ -271,7 +271,8 @@ def make_handler(repository):
                     return self.send_bytes(path.read_bytes(), "application/octet-stream", name)
                 files = {"/": ("index.html", "text/html; charset=utf-8"),
                          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-                         "/styles.css": ("styles.css", "text/css; charset=utf-8")}
+                         "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+                         "/studio.css": ("studio.css", "text/css; charset=utf-8")}
                 if parsed.path not in files:
                     return self.json({"error": "No encontrado"}, 404)
                 name, mime = files[parsed.path]

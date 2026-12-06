@@ -7,12 +7,25 @@ const num = v => fmt(v, 0);
 const labels = {live:'En vivo',completed:'Completado',interrupted:'Interrumpido',error:'Error',stale:'Sin señal reciente',archive:'Registro guardado',starting:'Iniciando',waiting_clients:'Esperando clientes',collecting:'Entrenamiento local',aggregating:'Agregando y evaluando',evaluating:'Evaluando modelo inicial',saving:'Guardando modelo',connected:'Conectado',training:'Entrenando',updated:'Actualización recibida',missed:'Sin respuesta',offline:'Desconectado',rejected:'Rechazado',not_connected:'Sin conexión registrada',archived:'Registro guardado',unknown:'Sin reportar',mixed:'Mixta',iid:'IID','non-iid':'non-IID'};
 const label = key => labels[key] || key || '—';
 const state = {runs:[], id:null, followLive:true, run:null, page:'overview', metric:'test_acc', distributions:null, compareData:null, connected:false};
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+state.motionEnabled=!reducedMotion.matches;
+const iconPaths={network:'M12 8v8M5 5l7 3 7-3M5 19l7-3 7 3M5 5v14M19 5v14M3 3h4v4H3zM17 3h4v4h-4zM10 10h4v4h-4zM3 17h4v4H3zM17 17h4v4h-4z',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',chart:'M3 3v18h18M6 15l5-5 4 3 6-8',clients:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',layers:'M12 3l10 6-10 6L2 9zM2 13l10 6 10-6M2 17l10 6 10-6',compare:'M4 7h16M16 3l4 4-4 4M20 17H4M8 13l-4 4 4 4',database:'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3zM4 6v12c0 2 4 3 8 3s8-1 8-3V6M4 12c0 2 4 3 8 3s8-1 8-3',settings:'M4 7h16M4 17h16M8 4v6M16 14v6',target:'M21 12a9 9 0 1 1-3-6M12 12l8-8M15 4h5v5M16 12a4 4 0 1 1-4-4',clock:'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',expand:'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5',motion:'M5 4v16l15-8z',upload:'M12 17V3M7 8l5-5 5 5M4 17v4h16v-4',download:'M12 3v14M7 12l5 5 5-5M4 17v4h16v-4'};
+const icon=name=>`<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPaths[name]||iconPaths.network}"/></svg>`;
+function setHTML(id,html){const element=$(id);if(element._html!==html){element.innerHTML=html;element._html=html;}}
+function sparkline(rows,key,color){
+  const values=rows.slice(-24).map(r=>r[key]);
+  if(values.length<2||values.some(v=>!Number.isFinite(v)))return '';
+  const low=Math.min(...values),range=Math.max(...values)-low||1;
+  const points=values.map((v,i)=>`${i/(values.length-1)*84+1},${30-(v-low)/range*26}`).join(' ');
+  return `<svg class="kpi-spark" viewBox="0 0 86 34" aria-hidden="true"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
 Object.assign(labels,{distributing:'Distribuyendo modelo',connecting:'Conectando al servidor',retrying:'Reintentando conexión',waiting_round:'Conectado · esperando ronda',ready:'Datos y modelo listos',data_present:'Archivos preparados presentes',metadata_only:'Solo metadatos · faltan muestras',external_data:'Datos externos · sin integrar'});
 Object.assign(labels,{selecting_aggregator:'Midiendo y eligiendo agregador',delegating:'Cliente agregando',round_pause:'Pausa entre rondas',aggregated:'Agregó esta ronda',centralized:'CenFL · servidor fijo',delegated:'Cliente elegido · relay central',round_robin:'Round-Robin',lottery:'Lotería uniforme',adaptive:'Adaptativa',fedavg:'Media ponderada (FedAvg)',median:'Mediana por coordenada',trimmed_mean:'Media recortada'});
+labels.evaluating='Evaluando modelo';
 const pages = {overview:'Vista general',clients:'Clientes federados',training:'Entrenamiento',aggregation:'Agregación y elecciones',compare:'IID vs non-IID',data:'Distribución de datos',settings:'Configuración'};
 const blank = text => `<div class="blank">${escapeHTML(text)}</div>`;
 const fact = (name, value) => `<div class="fact"><span>${escapeHTML(name)}</span><strong>${escapeHTML(value ?? '—')}</strong></div>`;
-const kpi = (name, value, note, accent=false, compact=false) => `<article class="kpi ${accent?'accent':''} ${compact?'compact':''}"><div class="kpi-top">${escapeHTML(name)}<span>◈</span></div><strong>${escapeHTML(value)}</strong><small>${escapeHTML(note)}</small></article>`;
+const kpi = (name, value, note, accent=false, compact=false, spark='') => `<article class="kpi ${accent?'accent':''} ${compact?'compact':''}"><div class="kpi-top">${escapeHTML(name)}<span>${icon(/Accuracy|accuracy/.test(name)?'target':/Loss/.test(name)?'chart':/Cliente/.test(name)?'clients':'layers')}</span></div><strong>${escapeHTML(value)}</strong><small>${escapeHTML(note)}</small>${spark}</article>`;
 
 async function api(path) {
   const response = await fetch(path, {cache:'no-store', signal:AbortSignal.timeout(8000)});
@@ -32,6 +45,7 @@ function setOptions(select, options, desired) {
 function showPage(page) {
   const previousPage=state.page;
   state.page = pages[page] ? page : 'overview';
+  document.body.classList.toggle('focus-mode',!!state.presentationEnabled&&state.page==='overview');
   document.querySelectorAll('nav button').forEach(b => {
     b.classList.toggle('active', b.dataset.page === state.page);
     if (b.dataset.page === state.page) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
@@ -51,6 +65,9 @@ function chart(target, series, key, percent=false) {
   const all = series.flatMap(s => s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number'));
   if (!all.length) { $(target).innerHTML=blank('Las métricas aparecerán al finalizar la primera evaluación.'); return; }
   const W=Math.max(300,$(target).clientWidth||760),H=$(target).clientHeight||275,L=55,R=22,T=18,B=38, width=W-L-R,height=H-T-B;
+  const signature=JSON.stringify([W,H,key,percent,series,state.run?.status]);
+  if($(target)._chartSignature===signature)return;
+  $(target)._chartSignature=signature;
   const maxRound=Math.max(1,...all.map(r=>r.round));
   const maxY=percent?1:Math.max(.01,...all.map(r=>r[key]))*1.12;
   const x=r=>L+r/maxRound*width, y=v=>T+height-v/maxY*height;
@@ -62,8 +79,11 @@ function chart(target, series, key, percent=false) {
     const rows=s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number');
     let previous=null;
     const path=rows.map(r=>{const command=previous!==null && r.round===previous+1?'L':'M';previous=r.round;return `${command}${x(r.round).toFixed(2)},${y(r[key]).toFixed(2)}`;}).join(' ');
+    if(series.length===1&&rows.length>1&&rows.every((r,i)=>!i||r.round===rows[i-1].round+1))svg+=`<path class="chart-area" d="${path} L${x(rows.at(-1).round)},${T+height} L${x(rows[0].round)},${T+height} Z" fill="${s.color}"/>`;
     svg+=`<path class="line" d="${path}" stroke="${s.color}"/>`;
     svg+=rows.map(r=>`<circle cx="${x(r.round)}" cy="${y(r[key])}" r="3.6" fill="${s.color}" stroke="#0c1b2e" stroke-width="1.7"><title>${escapeHTML(s.name)} · Ronda ${r.round}: ${escapeHTML(percent?pct(r[key]):fmt(r[key],4))}</title></circle>`).join('');
+    const last=rows.at(-1);
+    if(last&&state.run?.status==='live')svg+=`<circle class="chart-current" cx="${x(last.round)}" cy="${y(last[key])}" r="7" fill="none" stroke="${s.color}"/>`;
   }
   $(target).innerHTML=svg+'</svg>';
 }
@@ -72,6 +92,34 @@ function clientCard(c, detailed=false) {
   const m=c.metrics || {};
   const good=['connected','training','updated','aggregating','aggregated'].includes(c.status), bad=['offline','rejected'].includes(c.status);
   return `<article class="node-card"><div class="node-top"><div class="node-title"><span class="node-avatar">${escapeHTML(c.id.slice(-2).toUpperCase())}</span>Cliente ${escapeHTML(c.id)}</div><span class="node-status ${good?'good':bad?'bad':['missed','stale','not_connected'].includes(c.status)?'warning':''}">${escapeHTML(label(c.status))}</span></div><div class="node-metrics"><div><small>Accuracy local</small><strong>${pct(m.local_acc)}</strong></div><div><small>Muestras locales</small><strong>${num(c.n_train)}</strong></div>${detailed?`<div><small>Loss local</small><strong>${fmt(m.local_loss,4)}</strong></div><div><small>Entrenamiento</small><strong>${m.train_seconds==null?'—':fmt(m.train_seconds,1)+' s'}</strong></div><div><small>Norma actualización</small><strong>${fmt(m.update_norm,3)}</strong></div><div><small>Rondas sin aporte</small><strong>${num(c.misses)}</strong></div>`:''}</div><div class="node-foot">${escapeHTML(label(c.partition))} · ${escapeHTML(c.architecture||'Arquitectura sin reportar')}${detailed && c.address?' · '+escapeHTML(c.address):''}${m.round!=null?' · Último registro: ronda '+escapeHTML(m.round):''}</div></article>`;
+}
+
+function renderRoundInspector(r,round,replay,live,election) {
+  const metrics=r.metrics.find(m=>m.round===round), total=r.config.rounds||r.live.total_rounds||0;
+  const completed=r.metrics.at(-1)?.round||0, progress=total?Math.min(1,completed/total):0;
+  const phase=live?r.live.phase:null, events=(r.live.phase_history||[]).filter(e=>e.round===round);
+  const seen=p=>events.some(e=>e.phase===p);
+  const signal=$('topology-signal');
+  signal.textContent=live?'EN VIVO · '+label(phase).toUpperCase():replay?'REVISIÓN · RONDA '+round:r.status==='stale'?'SEÑAL DESACTUALIZADA':'REGISTRO · '+label(r.status).toUpperCase();
+  signal.className='stage-signal'+(live?' is-live':['stale','error','interrupted'].includes(r.status)?' is-warning':'');
+  document.querySelector('.round-inspector').classList.toggle('is-live',live);
+  setHTML('round-progress',`<div class="round-heading"><svg class="round-orbit" viewBox="0 0 60 60" role="img" aria-label="${Math.round(progress*100)}% de rondas completadas"><circle class="orbit-track" cx="30" cy="30" r="25"/><circle class="orbit-value" cx="30" cy="30" r="25" stroke-dasharray="157.08" stroke-dashoffset="${157.08*(1-progress)}"/><text x="30" y="34" text-anchor="middle">${Math.round(progress*100)}%</text></svg><div><strong>Ronda ${round??'—'}<span class="muted"> / ${total||'—'}</span></strong><small>${replay?'Consulta histórica':live?'Experimento en curso':label(r.status)}<br>${completed} rondas completadas</small></div></div>`);
+  const contributed=r.clients.some(c=>(c.history||[]).some(h=>h.round===round&&h.status==='ok'));
+  const steps=[
+    ['Distribuir modelo','distributing',seen('distributing')||contributed],
+    ['Entrenar localmente','collecting',seen('collecting')||contributed],
+    ...(r.architecture==='delegated'?[['Elegir agregador','selecting_aggregator',!!election]]:[]),
+    ['Agregar aportes',r.architecture==='delegated'?'delegating':'aggregating',election?.status==='completed'||metrics?.updates_ok>0],
+    ['Evaluar modelo','evaluating',metrics?.test_acc!=null]
+  ];
+  setHTML('phase-pipeline',steps.map(([title,key,observed],i)=>{
+    const active=live&&phase===key;
+    return `<div class="pipeline-step ${active?'is-active':observed?'is-done':''}"><span class="step-dot">${active?'●':observed?'✓':String(i+1).padStart(2,'0')}</span><div><strong>${title}</strong><small>${active?'En proceso':observed?'Registrado':'Sin registro aún'}</small></div></div>`;
+  }).join(''));
+  setHTML('phase-trail',events.length?events.slice(-3).reverse().map(e=>`<div class="phase-trail-item"><span>${escapeHTML(label(e.phase))}</span><time>${new Date(e.at*1000).toLocaleTimeString('es-EC',{hour12:false})}</time></div>`).join(''):'<p class="phase-trail-empty">Sin trazas de fase para esta ronda.</p>');
+  const sent=r.metrics.at(-1)?.bytes_sent_total,received=r.metrics.at(-1)?.bytes_received_total;
+  const stats=[['clients','NODOS REGISTRADOS',num(r.clients.length)],['layers','APORTES · ESTA RONDA',metrics?.updates_ok!=null?num(metrics.updates_ok):num(r.clients.filter(c=>c.round===round&&['updated','aggregating','aggregated'].includes(c.status)).length)],['upload','ENVIADO · ACUMULADO',sent==null?'Sin medición':fmt(sent/1024,1)+' KiB'],['download','RECIBIDO · ACUMULADO',received==null?'Sin medición':fmt(received/1024,1)+' KiB']];
+  setHTML('network-telemetry',stats.map(([symbol,title,value])=>`<div class="network-stat"><span>${icon(symbol)}${title}</span><strong>${escapeHTML(value)}</strong></div>`).join(''));
 }
 
 // The topology uses recorded observations only; round playback never invents traffic.
@@ -84,18 +132,19 @@ function renderTopology(r) {
   const live=!replay && r.status==='live' && state.connected;
   const phase=r.live.phase;
   const recent=p=>live && (phase===p || (r.live.phase_history||[]).some(e=>e.phase===p && e.round===r.live.round && Date.now()/1000-e.at>=0 && Date.now()/1000-e.at<3));
-  $('experiment-topology').classList.toggle('motion-paused',!live);
+  $('experiment-topology').classList.toggle('motion-paused',!live||!state.motionEnabled||reducedMotion.matches);
   const round=replay?Number(state.topologyRound):(r.status==='live'?r.live.round:rounds.at(-1));
   const attempts=history.filter(e=>e.round===round), election=attempts.at(-1);
   const delegated=r.architecture==='delegated', supported=['centralized','delegated'].includes(r.architecture||'centralized');
   const selected=delegated?election?.selected:'server';
+  renderRoundInspector(r,round,replay,live,election);
   const aggregation=r.config.aggregation||{}, experiment=r.config.experiment||{};
   const tags=[r.dataset||'Dataset sin reportar',label(r.architecture||'centralized'),label(r.partition),experiment.alpha!=null?`α = ${experiment.alpha}`:null,`${r.model||'Modelo sin reportar'} · ${r.strategy||'Estrategia sin reportar'}`,label(aggregation.method||election?.method||'fedavg'),delegated?label(aggregation.policy||election?.policy):'Agregador fijo',r.config.seed!=null?`Semilla ${r.config.seed}`:null].filter(Boolean);
   $('topology-tags').innerHTML=tags.map(t=>`<span class="small-badge">${escapeHTML(t)}</span>`).join('');
-  if(!supported){$('experiment-topology').innerHTML=blank(`Arquitectura ${r.architecture}: métricas disponibles; todavía no hay un mapa de enlaces registrado para este modo.`);$('topology-caption').textContent='No se infieren enlaces de red de una arquitectura desconocida.';return;}
-  const clients=r.clients, H=Math.max(360,clients.length*76+50), cy=H/2, marker='topology-arrow';
-  const edge=(d,color,dashed=false,active=false)=>`<path class="${active?'flow-active':''}" d="${d}" fill="none" stroke="${color}" stroke-width="${active?3:2}" ${dashed||active?'stroke-dasharray="7 6"':''} marker-end="url(#${marker})"/>`;
-  const box=(x,y,w,title,detail,color,tooltip='')=>`<g><title>${escapeHTML(tooltip||title+' · '+detail)}</title><rect x="${x}" y="${y-27}" width="${w}" height="54" rx="10" fill="#10263d" stroke="${color}" stroke-width="2"/><text x="${x+w/2}" y="${y-4}" text-anchor="middle">${escapeHTML(title)}</text><text class="graph-small" x="${x+w/2}" y="${y+16}" text-anchor="middle">${escapeHTML(detail)}</text></g>`;
+  if(!supported){$('experiment-topology').innerHTML=blank(`Arquitectura ${r.architecture}: métricas disponibles; todavía no hay un mapa de enlaces registrado para este modo.`);$('experiment-topology')._graphHTML=null;$('topology-caption').textContent='No se infieren enlaces de red de una arquitectura desconocida.';return;}
+  const clients=r.clients, H=Math.max(350,clients.length*76+50), cy=H/2, marker='topology-arrow';
+  const edge=(d,color,dashed=false,active=false)=>`<path class="${active?'flow-active':''}" d="${d}" fill="none" stroke="${color}" opacity="${active?1:.5}" stroke-width="${active?2:1.3}" ${dashed||active?'stroke-dasharray="5 6"':''} marker-end="url(#${marker})"/>${active&&state.motionEnabled&&!reducedMotion.matches?`<circle class="flow-particle" r="3" fill="${color}" filter="url(#particle-glow)"><animateMotion dur="1.8s" repeatCount="indefinite" path="${d}"/></circle>`:''}`;
+  const box=(x,y,w,title,detail,color,tooltip='',symbol='network')=>`<g class="graph-node"><title>${escapeHTML(tooltip||title+' · '+detail)}</title><rect x="${x}" y="${y-27}" width="${w}" height="54" rx="9" fill="url(#node-fill)" stroke="${color}"/><rect x="${x+10}" y="${y-16}" width="29" height="32" rx="6" fill="${color}" opacity=".1"/><g transform="translate(${x+16} ${y-9}) scale(.7)" fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[symbol]||iconPaths.network}"/></g><text x="${x+48}" y="${y-3}">${escapeHTML(title.length>19?title.slice(0,18)+"\u2026":title)}</text><text class="graph-small" x="${x+48}" y="${y+14}">${escapeHTML(detail.length>26?detail.slice(0,25)+"\u2026":detail)}</text><circle cx="${x+w-12}" cy="${y-15}" r="2.4" fill="${color}"/></g>`;
   let nodes='',edges='';
   clients.forEach((c,i)=>{
     const y=42+i*76, recorded=(c.history||[]).filter(m=>Number(m.round)===round).at(-1);
@@ -105,10 +154,10 @@ function renderTopology(r) {
     const color=failed?'#f4b95f':contributed?'#48cfcc':replay||c.status==='not_connected'?'#60758b':'#77acff';
     const available=!['offline','rejected','not_connected','missed'].includes(c.status);
     const uploaded=live && c.status==='updated' && c.round===round && Date.now()/1000-c.event_at<3;
-    edges+=edge(`M215 ${y} L260 ${y} L325 ${cy-8}`,color,!contributed,uploaded);
-    edges+=edge(`M325 ${cy+10} L275 ${y+24} L215 ${y+24}`,'#77acff',true,available&&recent('distributing'));
+    edges+=edge(`M215 ${y} C270 ${y} 270 ${cy-8} 325 ${cy-8}`,color,!contributed,uploaded);
+    edges+=edge(`M325 ${cy+10} C270 ${cy+10} 270 ${y+24} 215 ${y+24}`,'#77acff',true,available&&recent('distributing'));
     const training=live && phase==='collecting' && c.status==='training';
-    nodes+=`<g class="${training?'node-training':''}">${box(15,y,200,`Cliente ${c.id}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`)}</g>`;
+    nodes+=`<g class="${training?'node-training':''}">${box(15,y,200,`Cliente ${c.id.slice(0,16)}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`,'clients')}</g>`;
   });
   edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election,delegated?recent('delegating')&&!!selected:recent('aggregating'));
   if(delegated)edges+=edge(`M710 ${cy+28} L710 ${cy+85} L420 ${cy+85} L420 ${cy+29}`,'#48cfcc',true,live&&election?.status==='completed'&&Date.now()/1000-(election.completed_at||0)<3);
@@ -118,8 +167,10 @@ function renderTopology(r) {
     edges+=edge(`M615 ${cy+123} L515 ${cy+28}`,'#77acff',true);
     nodes+=box(615,cy+123,190,'Datos públicos','Consenso + destilación','#77acff','Ejemplos públicos compartidos para alinear probabilidades; los datos privados permanecen locales.');
   }
-  const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker></defs>${edges}${nodes}<text class="graph-small" x="263" y="20" text-anchor="middle">Aportes →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
+  const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker><linearGradient id="node-fill" x2="0" y2="1"><stop stop-color="#1a2d43"/><stop offset="1" stop-color="#112034"/></linearGradient><filter id="particle-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="420" cy="${cy}" r="67" fill="none" stroke="#2e5264" stroke-dasharray="2 7" opacity=".4"/><circle cx="420" cy="${cy}" r="92" fill="none" stroke="#294252" opacity=".2"/>${edges}${nodes}<text class="graph-label" x="263" y="20" text-anchor="middle">APORTES →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
   if($('experiment-topology')._graphHTML!==graphHTML){$('experiment-topology').innerHTML=graphHTML;$('experiment-topology')._graphHTML=graphHTML;}
+  const graph=$('experiment-topology').querySelector('.experiment-graph');
+  if(graph){if(live&&state.motionEnabled&&!reducedMotion.matches)graph.unpauseAnimations();else graph.pauseAnimations();}
   $('topology-caption').textContent=`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} ${live?'Fase: '+label(phase)+'. Flechas móviles: operación actual o registrada en los últimos 3 s. ':''}Flechas de vuelta: distribución del modelo. La animación representa operaciones observadas, no paquetes individuales.${replay?' Estados según aportes registrados en esa ronda.':''}`;
 }
 
@@ -131,12 +182,14 @@ function renderRun() {
   const expected=r.config.expected_clients ?? r.live.expected_clients ?? r.clients.length;
   const completed=latest.round||0,total=r.config.rounds||r.live.total_rounds||0;
   const phase=r.status==='live'?r.live.phase:r.status;
+  $('experiment-title').textContent=({fashion_mnist:'Fashion-MNIST',kmnist:'KMNIST',mnist:'MNIST',uci_har:'UCI HAR'})[r.dataset]||r.dataset||'Experimento federado';
   $('run-subtitle').textContent=`${r.dataset||'Dataset sin reportar'} · ${r.strategy.toUpperCase()} · ${label(r.partition)} · ${r.model||'Modelo sin reportar'} · ${r.id}`;
+  $('run-subtitle').title=$('run-subtitle').textContent;
   $('run-status').textContent=label(r.status).toUpperCase();
   $('run-status').className='badge '+(r.status==='live'?'live':r.status==='stale'?'warn':'');
   $('client-count').textContent=r.clients.length;
   const diff=latest.test_acc!=null && first.test_acc!=null?(latest.test_acc-first.test_acc)*100:null;
-  $('kpis').innerHTML=kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp respecto a la ronda 0`,true)+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación del modelo global')+kpi('Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo');
+  setHTML('kpis',kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp respecto a la ronda 0`,true,false,sparkline(r.metrics,'test_acc','#62e4cb'))+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación del modelo global',false,false,sparkline(r.metrics,'test_loss','#85adff'))+kpi('Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo'));
   chart('main-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],state.metric,state.metric==='test_acc');
   chart('accuracy-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],'test_acc',true);
   chart('loss-chart',[{rows:r.metrics,color:'#48cfcc',name:'Modelo global'}],'test_loss');
@@ -201,6 +254,11 @@ function renderAggregation(r) {
 function connectionError(error) {
   state.connected=false;
   $('experiment-topology').classList.add('motion-paused');
+  $('experiment-topology').querySelector('.experiment-graph')?.pauseAnimations();
+  $('topology-signal').className='stage-signal is-warning';
+  $('topology-signal').textContent='CONEXIÓN INTERRUMPIDA';
+  document.querySelector('.round-inspector').classList.remove('is-live');
+  document.querySelectorAll('.pipeline-step.is-active').forEach(e=>e.classList.remove('is-active'));
   $('connection').textContent='Sin conexión';$('connection').className='badge warn';
   $('notice').className='notice error';
   $('notice').textContent='No se pudo actualizar el monitor. Los valores visibles son la última lectura; se reintentará automáticamente.';
@@ -324,6 +382,30 @@ $('topology-round').addEventListener('change',event=>{state.topologyRound=event.
 for(const id of ['compare-a','compare-b'])$(id).addEventListener('change',()=>renderComparison().catch(connectionError));
 for(const id of ['dataset','partition'])$(id).addEventListener('change',renderDistributions);
 let refreshing=false;
-async function requestRefresh(){if(refreshing)return;refreshing=true;try{await refresh();}finally{refreshing=false;}}
+async function requestRefresh(){if(refreshing)return;refreshing=true;$('refresh').classList.add('is-refreshing');try{await refresh();}finally{refreshing=false;$('refresh').classList.remove('is-refreshing');}}
 async function poll(){await requestRefresh();setTimeout(poll,1500);}
+function updateMotion(){
+  const enabled=state.motionEnabled&&!reducedMotion.matches;
+  document.body.classList.toggle('motion-disabled',!enabled);
+  $('motion-toggle').setAttribute('aria-pressed',String(enabled));
+  $('motion-toggle').innerHTML=icon('motion')+(enabled?'Movimiento activado':'Movimiento desactivado');
+  $('motion-toggle').title=reducedMotion.matches?'Tu sistema tiene activada la preferencia de movimiento reducido.':'Activar o desactivar las animaciones del monitor';
+  if(state.run)renderTopology(state.run);
+}
+function setPresentation(enabled){
+  state.presentationEnabled=enabled;
+  document.body.classList.toggle('focus-mode',enabled&&state.page==='overview');
+  $('presentation-toggle').setAttribute('aria-pressed',String(enabled));
+  $('presentation-toggle').innerHTML=icon('expand')+(enabled?'Salir de presentación':'Modo presentación');
+  requestAnimationFrame(()=>{if(state.run)renderRun();});
+}
+$('motion-toggle').addEventListener('click',()=>{state.motionEnabled=!state.motionEnabled;updateMotion();});
+reducedMotion.addEventListener('change',updateMotion);
+$('presentation-toggle').addEventListener('click',()=>setPresentation(!state.presentationEnabled));
+window.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.presentationEnabled)setPresentation(false);});
+const navIcons={overview:'grid',clients:'clients',training:'chart',aggregation:'layers',compare:'compare',data:'database',settings:'settings'};
+document.querySelectorAll('nav [data-page]').forEach(button=>{button.querySelector('span').innerHTML=icon(navIcons[button.dataset.page]);});
+document.querySelector('.brand-icon').innerHTML=icon('network');
+$('presentation-toggle').innerHTML=icon('expand')+'Modo presentación';
+updateMotion();
 showPage(location.hash.slice(1));poll();
