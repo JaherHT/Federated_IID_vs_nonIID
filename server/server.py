@@ -34,6 +34,8 @@ import socket
 import sys
 import threading
 import time
+import uuid
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +50,9 @@ from common import data as data_mod
 from common import privacy
 from common import protocol
 from common.model import build_model, param_count
+from common.monitoring import RunMonitor, dataset_of
+from common.selection import AggregatorSelector
+from common.aggregation import aggregate_payloads, METHODS
 
 LOG_FORMAT = "%(asctime)s | %(levelname)-7s | %(message)s"
 log = logging.getLogger("server")
@@ -69,7 +74,9 @@ class ClientState:
     connected_at: float
     dead: bool = False
     misses: int = 0
-    partition: str = ""  # "iid" / "non-iid" / "unknown", reported by the client
+    partition: str = "unknown"
+    dataset: str = "unknown"
+    can_aggregate: bool = False
 
 
 class ClientReader(threading.Thread):
@@ -87,6 +94,7 @@ class ClientReader(threading.Thread):
             except Exception as exc:
                 self.events.put(("dead", self.state, exc))
                 return
+            message["_server_received_at"] = time.perf_counter()
             self.events.put(("msg", self.state, message))
 
 
@@ -103,6 +111,23 @@ class Server:
         self.start_timeout_s = float(config.get("start_timeout_s", 300))
         self.round_timeout_s = float(config.get("round_timeout_s", 90))
         self.training_cfg = dict(config.get("training", {}))
+        self.architecture = config.get("architecture", "centralized")
+        if self.architecture not in {"centralized", "delegated"}:
+            raise ValueError("architecture must be centralized or delegated")
+        aggregation = config.get("aggregation", {})
+        self.aggregation_method = aggregation.get("method", "fedavg")
+        self.selection_policy = aggregation.get("policy", "adaptive")
+        self.trim_ratio = float(aggregation.get("trim_ratio", .25))
+        self.aggregation_timeout = float(aggregation.get("timeout_s", 15))
+        if self.aggregation_method not in METHODS or not 0 <= self.trim_ratio < .5 or not self.aggregation_timeout > 0:
+            raise ValueError("Invalid aggregation method, trim ratio or timeout")
+        if self.selection_policy not in {"adaptive", "round_robin", "lottery"}:
+            raise ValueError("Unknown aggregator policy")
+        self.selector = AggregatorSelector(self.expected_ids, int(config.get("seed", 42)))
+        self.aggregation_history = []
+        self.update_outcomes = {}
+        self.current_aggregator = "server" if self.architecture == "centralized" else ""
+        self.aggregation_seconds = 0.
         self.strategy = str(config.get("strategy", "logits")).lower()
         if self.strategy not in ("logits", "fedavg"):
             raise ValueError(f"unknown strategy {self.strategy!r}; use 'logits' or 'fedavg'")
@@ -119,18 +144,24 @@ class Server:
             Path(paths.get("out_root", "runs")) / datetime.now().strftime("%Y%m%d_%H%M%S")
         )
 
-        with np.load(self.public_file) as payload:
-            self.public_X_t = data_mod.normalize_images(payload["X"].copy())
+        self.data_meta = data_mod.load_meta(self.test_file)
+        if data_mod.load_meta(self.public_file)["name"] != self.data_meta["name"]:
+            raise ValueError("Public and test datasets must match")
+        self.public_X_t = data_mod.load_inputs(self.public_file)
         self.n_public = int(self.public_X_t.shape[0])
-        self.num_classes = 10
+        self.num_classes = int(self.data_meta["num_classes"])
 
-        self.model = build_model(self.model_arch)
+        if "seed" in config:
+            torch.manual_seed(int(config["seed"]))
+        self.model = build_model(self.model_arch, self.num_classes, self.data_meta["input_shape"])
         self.model_params = param_count(self.model)
         self.consensus = None  # np.ndarray (n_public, 10) float32 after round 1
 
         dp = config.get("dp", {})
         self.dp_sigma = float(dp.get("noise_sigma", 0.0))
         self.dp_enabled = bool(dp.get("enabled", False)) and self.dp_sigma > 0
+        if self.dp_enabled and self.aggregation_method != "fedavg":
+            raise ValueError("The current DP sensitivity/accountant supports weighted FedAvg only")
         self.dp_clip_norm = float(dp.get("clip_norm", 1.0))
         self.dp_target_delta = float(dp.get("target_delta", 1e-5))
         self.dp_rng = np.random.default_rng(dp.get("seed"))
@@ -143,15 +174,24 @@ class Server:
         self.key = protocol.load_key(enc.get("key_file", "secret.key")) if enc.get("enabled", True) else None
 
         self.clients: dict = {}
+        self.retired_bytes_sent = 0
+        self.retired_bytes_received = 0
         self.events: "queue.Queue" = queue.Queue()
         self.metrics_rows: list = []
-        self.client_rows: list = []
         self.metrics_columns = [
             "round", "wall_s", "clients_alive", "updates_ok",
             "test_loss", "test_acc", "agg_norm", "dp_sigma", "epsilon_spent",
+            "bytes_sent_total", "bytes_received_total",
+            "architecture", "aggregator", "selection_policy", "aggregation_method", "aggregation_seconds",
         ]
-        self.end_reason = "completed"  # or "interrupted" / "error", set in run()
-        self._plot_done = False
+        self.end_reason = "completed"
+        self.monitor = RunMonitor(self.out_dir, role="server", strategy=self.strategy,
+                                  total_rounds=self.rounds, expected_ids=self.expected_ids,
+                                  expected_clients=self.expected_clients, model=self.model_arch,
+                                  model_params=self.model_params, dataset=dataset_of(self.test_file, config.get("dataset")),
+                                  host=self.host, port=self.port)
+        self.monitor.update(architecture=self.architecture, selection_policy=self.selection_policy if self.architecture=="delegated" else None,
+                            aggregation_method=self.aggregation_method)
 
     # ------------------------------------------------------------------ setup
     def setup_logging(self) -> None:
@@ -181,20 +221,13 @@ class Server:
     def alive(self) -> list:
         return [s for s in self.clients.values() if not s.dead]
 
-    def partition_label(self) -> str:
-        """One label when every reporting client agrees, "mixed" when they do not."""
-        parts = {s.partition for s in self.clients.values()
-                 if s.partition and s.partition != "unknown"}
-        if len(parts) == 1:
-            return parts.pop()
-        return "mixed" if parts else ""
-
     def mark_dead(self, state: ClientState, reason: str) -> None:
         if state.dead:
             return
         state.dead = True
         state.conn.close()
         if self.clients.get(state.client_id) is state:
+            self.monitor.client(state.client_id, status="offline", reason=reason)
             log.warning("client %s marked OFFLINE (%s)", state.client_id, reason)
         else:
             log.info("stale connection of client %s closed (%s)", state.client_id, reason)
@@ -217,9 +250,15 @@ class Server:
         arch = hello.get("arch")
         if not isinstance(arch, str) or not (0 < len(arch) <= 64):
             return f"bad arch descriptor {arch!r}"
-        part = hello.get("partition")
-        if part is not None and (not isinstance(part, str) or len(part) > 32):
-            return f"bad partition descriptor {part!r}"
+        for field in ("partition", "dataset"):
+            if field in hello and (not isinstance(hello[field], str) or len(hello[field]) > 128):
+                return f"bad {field} descriptor"
+        if "can_aggregate" in hello and not isinstance(hello["can_aggregate"], bool):
+            return "bad aggregation capability"
+        if "dataset_id" in hello and hello["dataset_id"] != self.data_meta["name"]:
+            return "dataset does not match the server"
+        if "num_classes" in hello and hello["num_classes"] != self.num_classes:
+            return "class count does not match the server"
         return ""
 
     def accept_one(self, listener: socket.socket) -> bool:
@@ -242,18 +281,24 @@ class Server:
             return False
         cid = str(hello["client_id"])
         sock.settimeout(None)
-        state = ClientState(cid, conn, int(hello["n_train"]), str(hello["arch"]), time.time(),
-                            partition=str(hello.get("partition") or ""))
+        state = ClientState(cid, conn, int(hello["n_train"]), str(hello["arch"]), time.time())
+        state.partition = hello.get("partition", "unknown")
+        state.dataset = hello.get("dataset", "unknown")
+        state.can_aggregate = hello.get("can_aggregate", False)
+        self.selector.register(cid)
         old = self.clients.get(cid)
         if old is not None:
+            self.retired_bytes_sent += old.conn.bytes_sent
+            self.retired_bytes_received += old.conn.bytes_received
             was = "was marked offline" if old.dead else "replacing previous connection"
             log.info("client %s reconnected (%s)", cid, was)
             old.dead = True
             old.conn.close()
         self.clients[cid] = state
+        self.monitor.client(cid, status="connected", n_train=state.n_train, architecture=state.arch,
+                            partition=state.partition, dataset=state.dataset, address=addr[0])
         ClientReader(state, self.events).start()
-        log.info("client %s connected from %s (n_train=%d, arch=%s, partition=%s)",
-                 cid, addr[0], state.n_train, state.arch, state.partition or "unreported")
+        log.info("client %s connected from %s (n_train=%d, arch=%s)", cid, addr[0], state.n_train, state.arch)
         if self.strategy == "fedavg" and state.arch != self.model_arch:
             log.warning("client %s runs arch=%s but FedAvg needs the shared model '%s' on every client",
                         cid, state.arch, self.model_arch)
@@ -261,6 +306,8 @@ class Server:
             state.conn.send({"type": "WELCOME", "proto": protocol.PROTO_VERSION,
                              "total_rounds": self.rounds, "public_size": self.n_public,
                              "num_classes": self.num_classes, "strategy": self.strategy,
+                             "dataset_id": self.data_meta["name"],
+                             "architecture": self.architecture, "expected_client_ids": self.expected_ids,
                              "shared_model": self.model_arch})
         except Exception as exc:
             self.mark_dead(state, f"welcome send failed: {exc}")
@@ -270,9 +317,17 @@ class Server:
     def wait_for_clients(self, listener: socket.socket) -> None:
         started = time.time()
         deadline = started + self.start_timeout_s
+        self.monitor.update(phase="waiting_clients", start_deadline=deadline)
         last_log = 0.0
         while True:
             self.accept_one(listener)
+            while True:
+                try:
+                    kind, state, payload = self.events.get_nowait()
+                except queue.Empty:
+                    break
+                if kind == "dead":
+                    self.mark_dead(state, "connection lost before training")
             connected = self.alive()
             if self.expected_ids:
                 have = {s.client_id for s in connected}
@@ -326,35 +381,33 @@ class Server:
             "agg_norm": "" if consensus_norm is None else round(float(consensus_norm), 4),
             "dp_sigma": self.dp_sigma if self.dp_enabled else "",
             "epsilon_spent": eps_spent,
+            "bytes_sent_total": self.retired_bytes_sent + sum(s.conn.bytes_sent for s in self.clients.values()),
+            "bytes_received_total": self.retired_bytes_received + sum(s.conn.bytes_received for s in self.clients.values()),
+            "architecture": self.architecture, "aggregator": self.current_aggregator if r else "",
+            "selection_policy": self.selection_policy if self.architecture == "delegated" else "",
+            "aggregation_method": self.aggregation_method, "aggregation_seconds": self.aggregation_seconds if r else 0.,
         }
         self.metrics_rows.append(row)
         self._metrics_writer.writerow([row[c] for c in self.metrics_columns])
         self._metrics_file.flush()
+        self.monitor.update(last_completed_round=r, latest_metrics=row)
 
     def write_client_row(self, r: int, state: ClientState, status: str, message: dict | None = None) -> None:
+        self.update_outcomes.setdefault(state.client_id, []).append(status == "ok")
         aux = (message or {}).get("aux") or {}
         n_train = int((message or {}).get("n_train", state.n_train))
         update_norm = aux.get("probs_norm", aux.get("delta_norm"))
-        row = {
-            "round": r,
-            "client_id": state.client_id,
-            "status": status,
-            "n_train": n_train,
-            "local_loss": aux.get("local_loss"),
-            "local_acc": aux.get("local_acc"),
-            "distill_loss": aux.get("distill_loss"),
-            "update_norm": update_norm,
-            "clipped": aux.get("clipped", ""),
-            "train_seconds": aux.get("train_seconds"),
-        }
-        self.client_rows.append(row)
         self._client_writer.writerow([
             r, state.client_id, status, n_train,
-            _fmt(row["local_loss"]), _fmt(row["local_acc"]),
-            _fmt(row["distill_loss"]), _fmt(update_norm),
-            row["clipped"], _fmt(row["train_seconds"], 2),
+            _fmt(aux.get("local_loss")), _fmt(aux.get("local_acc")),
+            _fmt(aux.get("distill_loss")), _fmt(update_norm),
+            aux.get("clipped", ""), _fmt(aux.get("train_seconds"), 2),
         ])
         self._client_file.flush()
+        self.monitor.client(state.client_id, status={"ok": "updated", "miss": "missed", "dead": "offline",
+                            "bad-update": "rejected"}.get(status, status), round=r, misses=state.misses,
+                            metrics={"round": r, "local_loss": aux.get("local_loss"), "local_acc": aux.get("local_acc"),
+                                     "update_norm": update_norm, "train_seconds": aux.get("train_seconds")})
 
     def write_run_config(self) -> None:
         meta = {
@@ -364,7 +417,9 @@ class Server:
             "model_architecture": self.model_arch,
             "model_params": self.model_params,
             "public_samples": self.n_public,
-            "client_partitions": {cid: s.partition for cid, s in sorted(self.clients.items()) if s.partition},
+            "dataset": self.monitor.state["dataset"],
+            "dataset_id": self.data_meta["name"], "num_classes": self.num_classes,
+            "client_partitions": {cid: s.partition for cid, s in self.clients.items()},
         }
         (self.out_dir / "run_config.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
@@ -382,8 +437,11 @@ class Server:
                 "best_test_acc": best,
                 "clients_seen": {cid: s.arch for cid, s in sorted(self.clients.items())},
                 "misses_per_client": {s.client_id: s.misses for s in self.clients.values()},
-                "client_partitions": {cid: s.partition for cid, s in sorted(self.clients.items()) if s.partition},
+                "client_partitions": {cid: s.partition for cid, s in self.clients.items()},
                 "ended": {"reason": self.end_reason, "round": int(final.get("round", 0))},
+                "architecture": self.architecture, "aggregation_method": self.aggregation_method,
+                "selection_policy": self.selection_policy if self.architecture=="delegated" else None, "aggregation_history": self.aggregation_history,
+                "selection_count": self.selector.selection_count,
             }
             if self.dp_enabled:
                 summary["privacy"] = {
@@ -447,6 +505,11 @@ class Server:
                  n, self.distill_epochs, time.time() - started)
 
     def run_round(self, r: int, listener: socket.socket) -> None:
+        self.aggregation_seconds = 0.
+        if self.architecture == "delegated":
+            self.current_aggregator = ""
+            self.monitor.update(aggregator=None)
+        self.monitor.update(phase="waiting_clients", round=r)
         last_warn = 0.0
         while not self.alive():
             if time.time() - last_warn > 15:
@@ -456,6 +519,7 @@ class Server:
             self.accept_one(listener)
         log.info("=== ROUND %d/%d ===", r, self.rounds)
         started = time.time()
+        self.monitor.update(phase="collecting", round=r, round_started_at=started)
         if self.strategy == "fedavg":
             message = {"type": "ROUND", "round": r, "weights": self._weights_np(),
                        "config": self.round_config()}
@@ -467,6 +531,7 @@ class Server:
             try:
                 state.conn.send(message)
                 expected.append(state)
+                self.monitor.client(state.client_id, status="training", round=r)
             except Exception as exc:
                 self.mark_dead(state, f"send failed: {exc}")
         if not expected:
@@ -476,10 +541,15 @@ class Server:
             return
         log.info("round %d: waiting up to %.0f s for %d client(s)", r, self.round_timeout_s, len(expected))
         updates = self.collect_updates(r, expected, listener)
+        self.monitor.update(phase="aggregating")
+        delegated = self.delegate_aggregation(updates, r, listener) if self.architecture == "delegated" and updates else None
         if self.strategy == "fedavg":
-            self.apply_fedavg(updates, r, started)
+            self.apply_fedavg(updates, r, started, delegated)
             return
-        consensus_new, cons_norm = self.aggregate(updates)
+        if delegated is not None:
+            consensus_new, cons_norm = delegated, privacy.l2_norm_array(delegated)
+        else:
+            consensus_new, cons_norm = self.aggregate(updates)
         if consensus_new is None:
             log.warning("round %d: no valid updates; consensus unchanged", r)
             loss, acc = self.evaluate()
@@ -581,6 +651,8 @@ class Server:
                     state.dead = True
                 continue
             message = payload
+            if message.get("type") in {"RESOURCE_REPORT", "AGGREGATE_RESULT"}:
+                continue  # response to an expired probe/job; never an UPDATE
             if state not in pending:
                 continue  # duplicate, or from a round that is already closed: ignored
             round_field = message.get("round")
@@ -606,18 +678,139 @@ class Server:
             self.write_client_row(r, state, "miss")
         return updates
 
+    def probe_candidates(self, candidates, r, listener):
+        token = uuid.uuid4().hex
+        pending, snapshots = {}, []
+        for state in candidates:
+            try:
+                sent = time.perf_counter()
+                state.conn.send({"type": "RESOURCE_PROBE", "round": r, "token": token})
+                pending[state] = sent
+            except Exception as exc:
+                self.mark_dead(state, f"probe send failed: {exc}")
+        deadline = time.monotonic()+3.
+        while pending and time.monotonic() < deadline:
+            try:
+                kind, state, message = self.events.get(timeout=.1)
+            except queue.Empty:
+                self.accept_one(listener)
+                continue
+            if kind == "dead":
+                pending.pop(state, None)
+                self.mark_dead(state, "connection lost during resource probe")
+                continue
+            if state not in pending or message.get("type") != "RESOURCE_REPORT" or message.get("token") != token or message.get("round") != r:
+                continue
+            elapsed = max(0., (message.get("_server_received_at", time.perf_counter())-pending.pop(state))*1000)
+            resources = message.get("resources")
+            resources = resources if isinstance(resources, dict) else {}
+            outcomes = self.update_outcomes.get(state.client_id, [])[-20:]
+            snapshot = {"id": state.client_id, "active": not state.dead,
+                        "cpu": resources.get("cpu"), "ram": resources.get("ram"), "latency_ms": elapsed,
+                        "reliability": sum(outcomes)/len(outcomes) if outcomes else 1.,
+                        "measured_at": time.time()}
+            # CPU/RAM are host snapshots; latency is measured application RTT.
+            self.monitor.client(state.client_id, resources=snapshot)
+            snapshots.append(snapshot)
+        return snapshots
+
+    def _publish_elections(self):
+        self.monitor.update(aggregation_history=[dict(e) for e in self.aggregation_history],
+                            selection_count=dict(self.selector.selection_count), aggregator=self.current_aggregator)
+
+    def delegate_aggregation(self, updates, r, listener):
+        """Relay validated updates; computation happens ONLY on the elected client."""
+        failed = set()
+        while True:
+            candidates = [s for s in self.alive() if s.can_aggregate and s.client_id not in failed
+                          and any(s is sender for sender, _ in updates)]
+            if not candidates:
+                raise RuntimeError("No aggregation-capable client remains; no central fallback was performed")
+            self.monitor.update(phase="selecting_aggregator")
+            snapshots = self.probe_candidates(candidates, r, listener)
+            snapshots = [c for c in snapshots if c["active"] and not self.clients[c["id"]].dead]
+            cid = self.selector.select(snapshots, self.selection_policy)
+            chosen = self.clients[cid]
+            self.current_aggregator = cid
+            decision = {**self.selector.last_decision, "round": r, "attempt": len(failed)+1,
+                        "method": self.aggregation_method, "status": "selected", "selected_at": time.time()}
+            self.aggregation_history.append(decision)
+            self._publish_elections()
+            self.monitor.update(phase="delegating")
+            self.monitor.client(cid, status="aggregating", round=r)
+            log.info("AGGREGATOR round=%d client=%s policy=%s method=%s attempt=%d (client computes; server relays)",
+                     r, cid, self.selection_policy, self.aggregation_method, decision["attempt"])
+            token = uuid.uuid4().hex
+            records = [{"client_id": s.client_id, "n_train": int(m["n_train"]),
+                        "delta" if self.strategy == "fedavg" else "probs": m["delta" if self.strategy == "fedavg" else "probs"]}
+                       for s, m in updates]
+            started = time.perf_counter()
+            problem = "aggregation response timed out"
+            try:
+                chosen.conn.send({"type": "AGGREGATE", "round": r, "token": token,
+                                  "dataset_id": self.data_meta["name"], "strategy": self.strategy,
+                                  "method": self.aggregation_method, "trim_ratio": self.trim_ratio,
+                                  "updates": records})
+                deadline = time.monotonic()+self.aggregation_timeout
+                while time.monotonic() < deadline:
+                    try:
+                        kind, state, message = self.events.get(timeout=.1)
+                    except queue.Empty:
+                        self.accept_one(listener)
+                        continue
+                    if kind == "dead":
+                        self.mark_dead(state, "connection lost during delegated aggregation")
+                        if state is chosen:
+                            problem = "selected client disconnected"
+                            break
+                        continue
+                    if state is not chosen or message.get("type") != "AGGREGATE_RESULT" or message.get("token") != token:
+                        continue
+                    if message.get("round") != r or message.get("client_id") != cid or message.get("method") != self.aggregation_method:
+                        problem = "aggregation response metadata mismatch"
+                        break
+                    if message.get("ok") is not True:
+                        problem = str(message.get("error", "client rejected aggregation"))[:200]
+                        break
+                    contributors = message.get("contributors")
+                    expected_ids = [s.client_id for s, _ in updates]
+                    if not isinstance(contributors, list) or contributors != expected_ids or message.get("total_samples") != sum(m["n_train"] for _, m in updates):
+                        problem = "aggregation contributor/count mismatch"
+                        break
+                    value = message.get("result")
+                    problem = self._delta_problem(value) if self.strategy == "fedavg" else self._probs_problem(value)
+                    seconds = message.get("aggregation_seconds")
+                    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not math.isfinite(seconds) or seconds < 0:
+                        problem = "invalid aggregation duration"
+                    if problem:
+                        break
+                    self.aggregation_seconds = float(seconds)
+                    decision.update(status="completed", aggregation_seconds=self.aggregation_seconds,
+                                    request_seconds=time.perf_counter()-started, contributors=contributors)
+                    self._publish_elections()
+                    self.monitor.client(cid, status="aggregated", round=r)
+                    self.monitor.update(phase="evaluating")
+                    log.info("AGGREGATION COMPLETED round=%d client=%s method=%s contributors=%s compute_s=%.6f",
+                             r, cid, self.aggregation_method, contributors, self.aggregation_seconds)
+                    return value
+            except Exception as exc:
+                problem = f"aggregation transport failed: {exc}"
+            decision.update(status="failed", error=problem, request_seconds=time.perf_counter()-started)
+            failed.add(cid)
+            self._publish_elections()
+            self.mark_dead(chosen, problem)
+            log.warning("aggregator %s failed in round %d: %s; selecting another client", cid, r, problem)
+
     def aggregate(self, updates: list) -> tuple:
         usable = [(s, m) for s, m in updates if int(m.get("n_train", 0)) > 0]
         if not usable:
             return None, 0.0
-        total_n = sum(int(m["n_train"]) for _, m in usable)
-        agg = np.zeros_like(np.asarray(usable[0][1]["probs"]), dtype=np.float32)
-        for _, m in usable:
-            weight = int(m["n_train"]) / total_n
-            agg = (agg + (weight * np.asarray(m["probs"], dtype=np.float32))).astype(np.float32)
+        compute_started=time.perf_counter()
+        agg = aggregate_payloads([m for _, m in usable], "logits", self.aggregation_method, self.trim_ratio)
+        self.aggregation_seconds=time.perf_counter()-compute_started
         return agg, privacy.l2_norm_array(agg)
 
-    def apply_fedavg(self, updates: list, r: int, started: float) -> None:
+    def apply_fedavg(self, updates: list, r: int, started: float, delegated=None) -> None:
         """Weighted mean of client deltas, applied to the server-side model."""
         usable = [(s, m) for s, m in updates if int(m.get("n_train", 0)) > 0]
         if not usable:
@@ -625,14 +818,13 @@ class Server:
             loss, acc = self.evaluate()
             self.record_round(r, time.time() - started, len(self.alive()), 0, loss, acc, None)
             return
-        total_n = sum(int(m["n_train"]) for _, m in usable)
         base = self._weights_np()
-        mean_delta = {name: np.zeros_like(arr) for name, arr in base.items()}
-        for _, m in usable:
-            weight = int(m["n_train"]) / total_n
-            for name, arr in m["delta"].items():
-                mean_delta[name] = (mean_delta[name]
-                                    + weight * np.asarray(arr, dtype=np.float32)).astype(np.float32)
+        if delegated is not None:
+            mean_delta=delegated
+        else:
+            compute_started=time.perf_counter()
+            mean_delta=aggregate_payloads([m for _, m in usable], "fedavg", self.aggregation_method, self.trim_ratio)
+            self.aggregation_seconds=time.perf_counter()-compute_started
         if self.dp_enabled:
             counts = [int(m.get("n_train", 0)) for _, m in usable]
             sens = privacy.mean_sensitivity(self.dp_clip_norm, counts)
@@ -646,44 +838,12 @@ class Server:
         log.info("round %d done in %.1f s | %d update(s) | test_loss=%.4f test_acc=%.4f",
                  r, elapsed, len(updates), loss, acc)
 
-    def make_plot(self) -> None:
-        """Save metrics.png: global curves, client curves, timings, participation.
-
-        Drawn by common.figures. Called at the end of a run and again from the
-        finally block, so a run stopped with Ctrl-C (or by an exception) still
-        gets a figure with the stop point marked.
-        """
-        if self._plot_done:
-            return
-        self._plot_done = True
-        if not self.metrics_rows:
-            log.warning("plot skipped: no metrics recorded")
-            return
-        last_round = int(self.metrics_rows[-1].get("round", 0) or 0)
-        try:
-            from common.figures import render_run_figure
-            path = render_run_figure(
-                self.out_dir, self.metrics_rows, self.client_rows,
-                strategy=self.strategy,
-                expected_client_ids=self.expected_ids,
-                expected_clients=self.expected_clients,
-                round_timeout_s=self.round_timeout_s,
-                end_reason=self.end_reason,
-                end_round=last_round,
-                partition=self.partition_label(),
-            )
-        except Exception as exc:  # missing matplotlib, empty run, anything
-            log.warning("plot skipped: %s", exc)
-            return
-        log.info("saved plot: %s", path)
-
     def finish(self) -> None:
         torch.save(self.model.state_dict(), self.out_dir / "model_final.pt")
         log.info("saved final model: %s", self.out_dir / "model_final.pt")
         if self.consensus is not None:
             np.save(self.out_dir / "consensus_final.npy", self.consensus)
             log.info("saved final consensus: %s", self.out_dir / "consensus_final.npy")
-        self.make_plot()
         payload = {"type": "FINISHED", "round": self.rounds}
         if self.strategy == "fedavg":
             payload["weights"] = self._weights_np()
@@ -701,6 +861,7 @@ class Server:
     # ------------------------------------------------------------------- run
     def run(self) -> None:
         self.setup_logging()
+        self.monitor.start()
         log.info("=" * 70)
         log.info("federated server starting | strategy=%s | rounds=%d | expected=%s | round_timeout=%.0f s",
                  self.strategy, self.rounds,
@@ -714,18 +875,26 @@ class Server:
         log.info("public set: %d samples (%s) | test set: %s", self.n_public, self.public_file, self.test_file)
         log.info("output dir: %s", self.out_dir)
 
-        listener = protocol.make_listener(self.host, self.port)
-        listener.settimeout(0.5)
-        log.info("listening on %s:%d", self.host, self.port)
+        listener = None
         try:
+            self.write_run_config()
+            listener = protocol.make_listener(self.host, self.port)
+            listener.settimeout(0.5)
+            log.info("listening on %s:%d", self.host, self.port)
             self.wait_for_clients(listener)
             self.write_run_config()
             self.init_csvs()
+            self.monitor.update(phase="evaluating")
             loss, acc = self.evaluate()
             self.record_round(0, 0.0, len(self.alive()), 0, loss, acc, None)
             log.info("round 0 (untrained proxy model): test_loss=%.4f test_acc=%.4f", loss, acc)
             for r in range(1, self.rounds + 1):
                 self.run_round(r, listener)
+                pause = max(0., min(30., float(self.cfg.get("round_delay_s", 0))))
+                if pause and r < self.rounds:
+                    self.monitor.update(phase="round_pause")
+                    time.sleep(pause)
+            self.monitor.update(phase="saving")
             self.finish()
             final = self.metrics_rows[-1]
             log.info("RUN FINISHED | final test_acc=%.4f over %s round(s)", final["test_acc"], final["round"])
@@ -737,14 +906,14 @@ class Server:
             log.warning("interrupted by user")
         except Exception:
             self.end_reason = "error"
-            log.exception("run aborted by an uncaught error")
             raise
         finally:
             for state in self.clients.values():
                 state.conn.close()
-            listener.close()
+            if listener is not None:
+                listener.close()
             self.write_summary()
-            self.make_plot()  # a stopped run still gets a figure, with the stop marked
+            self.monitor.close(self.end_reason)
             for attr in ("_metrics_file", "_client_file"):
                 handle = getattr(self, attr, None)
                 if handle is not None:
@@ -756,6 +925,10 @@ def main(argv=None) -> None:
     parser.add_argument("--config", default="server/config.json")
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--rounds", type=int, default=None)
+    parser.add_argument("--wait-all", action="store_true", help="wait for every expected client before starting")
+    parser.add_argument("--architecture", choices=["centralized", "delegated"])
+    parser.add_argument("--policy", choices=["round_robin", "lottery", "adaptive"])
+    parser.add_argument("--aggregation-method", choices=METHODS)
     parser.add_argument("--round-timeout", type=float, default=None, dest="round_timeout")
     parser.add_argument("--dp", action="store_true", help="enable client clipping + consensus noise")
     parser.add_argument("--sigma", type=float, default=None)
@@ -763,6 +936,14 @@ def main(argv=None) -> None:
     args = parser.parse_args(argv)
 
     config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
+    if args.architecture:
+        config["architecture"] = args.architecture
+    if args.policy:
+        config.setdefault("aggregation", {})["policy"] = args.policy
+    if args.aggregation_method:
+        config.setdefault("aggregation", {})["method"] = args.aggregation_method
+    if args.wait_all:
+        config["min_clients"] = len(config.get("expected_client_ids", [])) or int(config.get("expected_clients", 4))
     if args.port is not None:
         config.setdefault("network", {})["port"] = args.port
     if args.rounds is not None:

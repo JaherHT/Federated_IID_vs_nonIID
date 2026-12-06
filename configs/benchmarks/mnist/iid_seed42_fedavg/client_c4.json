@@ -1,0 +1,19 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 5000,
+  "client_id": "c4",
+  "dataset": "mnist",
+  "partition": "iid",
+  "architecture": "cnn",
+  "seed": 46,
+  "shard_file": "data/processed/mnist/iid/seed_42/c4.npz",
+  "public_file": "data/processed/mnist/public.npz",
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "connect_timeout_s": 10,
+  "retry_delay_s": 3,
+  "local_metrics": true,
+  "training_override": null
+}

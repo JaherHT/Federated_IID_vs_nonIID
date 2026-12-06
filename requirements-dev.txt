@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional: browser regression check, run with an installed Edge or Chromium.
+playwright>=1.40

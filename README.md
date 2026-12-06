@@ -1,5 +1,40 @@
 # Federated Learning: IID vs non-IID (Fashion-MNIST)
 
+**CenFL centralizado:** inicia `INICIAR_DASHBOARD.cmd` y en otra terminal
+`INICIAR_CENTRALIZADO.cmd --dataset fashion_mnist`. El servidor agrega en todas
+las rondas. También admite KMNIST, MNIST y UCI HAR. [Guía centralizada](CENTRALIZADO.md).
+
+**Demo de selección y agregación en clientes:** `INICIAR_DASHBOARD.cmd` y,
+en otra terminal, `INICIAR_DEMO.cmd --policy round_robin`. Abre la vista
+**Agregación** en http://127.0.0.1:8080. Flujo con relay, políticas, métodos
+y alcance: [AGREGACION.md](AGREGACION.md).
+
+**Examen final: cuatro datasets.** Fashion-MNIST, KMNIST, UCI HAR y MNIST ya
+tienen preparación, IID/Dirichlet y configuraciones de consola independientes.
+Comandos, evidencia preliminar y pendientes de la rúbrica: [EXAMEN_AVANCE.md](EXAMEN_AVANCE.md).
+
+**Dashboard para tus procesos de consola:** `python -m dashboard.server` y
+http://127.0.0.1:8080. Detecta clientes locales aunque estén reintentando conectarse
+y espera al servidor; consulta [dashboard/README.md](dashboard/README.md).
+El coordinador acepta `--wait-all` para exigir todos los clientes antes de iniciar.
+
+**Clon nuevo, cuatro datasets (Windows):**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m data.prepare_benchmarks
+.\.venv\Scripts\python.exe tools/gen_key.py
+$env:FEDERATED_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+.\INICIAR_DASHBOARD.cmd
+# En otra terminal con el mismo FEDERATED_PYTHON:
+.\INICIAR_CENTRALIZADO.cmd --dataset fashion_mnist
+```
+
+Los datos se preparan o descargan localmente; las claves, archivos de muestras y
+resultados completos no se versionan. Si ya tienes la clave del equipo,
+consérvala. Para probar agregación en clientes usa `INICIAR_DEMO.cmd`.
+
 Machine Learning course project: a federated system running across several
 machines, over the local network or over the internet:
 
@@ -34,7 +69,7 @@ machines, over the local network or over the internet:
 
 **Layout:**
 ```
-common/       shared code, identical everywhere (model presets, data, protocol helpers)
+common/       shared code, identical everywhere (model presets, data, protocol, privacy helpers)
 server/       the federated server (round loop, aggregation, server-side model, evaluation)
 client/       the reference client (adapt or rewrite it; see TEAM.md)
 data/         prepare.py + raw/ + processed/ (shards, public set, eval set, distributions.json)
@@ -54,9 +89,13 @@ python -m venv .venv
 
 On Linux/macOS use `.venv/bin/pip` etc.
 
-**Quickstart:**
-1. `python data/prepare.py` — downloads Fashion-MNIST, builds every shard,
-   the public set and the eval set.
+**Legacy team-bundle quickstart (requires private c4 shards and local IDX files):**
+1. `python data/prepare.py` — validates the supplied c4 partitions against the
+   locally supplied Fashion-MNIST IDX files, builds the missing client shards, and
+   creates the public/evaluation and smoke-test files. Each client keeps
+   exactly 15,000 training examples. The 2,000 public images are selected
+   without labels from the official test pool; the remaining 8,000 examples
+   form the server evaluation set.
 2. `python tools/gen_key.py` — creates `secret.key` (same file on every
    machine, never committed).
 3. `python tools/smoke_local.py` — full server + 2 clients on this machine
@@ -83,7 +122,7 @@ On Linux/macOS use `.venv/bin/pip` etc.
   junk, unknown ids and not-ready clients are refused.
 - **make_peer_bundle.py:** builds one zip per peer. Server owner only.
 - **smoke_local.py:** full local dry run (one server + two clients).
-  `--strategy logits`, `--drop c2`, `--slow c2`, `--rounds N`.
+  `--strategy logits`, `--drop c2`, `--slow c2`, `--dp`, `--rounds N`.
 - **net_info.py:** prints the addresses to share (LAN `192.168.x.x` and
   Tailscale `100.x`).
 
@@ -93,7 +132,7 @@ only the partition changes.
 - **IID:** clients read `data/processed/iid/<id>.npz` (default in the shipped configs).
 - **non-IID:** switch `shard_file` in each client config to `data/processed/noniid/<id>.npz`.
 - **Partition sizes:** each client gets 15,000 samples in both partitions; IID
-  is a shuffle, non-IID sorts by label (2-3 classes per client). Evidence:
+  is a shuffle, non-IID has three classes per client. Evidence:
   `data/processed/distributions.json`.
 - **Main runs (FedAvg, default):** 15 rounds with the default training config.
   Keep every other knob identical between the two runs.
@@ -119,48 +158,9 @@ update norm, participation), `summary.json`, `model_final.pt`, and
 - **Reconnections:** a reconnected client simply continues; the next ROUND
   carries the current state (weights or consensus) and nothing else needs
   reconciling.
-- **Partition label:** HELLO carries `partition` (`iid` / `non-iid`), taken from `partition` in the client config or inferred from the shard path (`data/processed/iid/...` vs `data/processed/noniid/...`). The server stores it in `run_config.json` and `summary.json` and prints it in the figure title. It is a label only: aggregation ignores it, and a client that omits it still joins.
 - **Never exchanged:** raw data, labels, another client's update.
 
 Full details in `PROTOCOL.md`.
-
-**Timers and limits:**
-- **Start window (`start_timeout_s`):** the server waits this long for the full expected set (`expected_client_ids`). On expiry it starts with the clients that are connected, provided there are at least `min_clients` (1); with nobody connected it re-checks every 30 s. A progress line appears every 15 s with the seconds left.
-- **Round window (`round_timeout_s`):** each round stays open until every expected client answers or the window closes. Missing or late updates are logged and skipped; the round completes with the rest. A progress line appears every 5 s.
-- **Client connect (`connect_timeout_s`):** per-attempt timeout; on failure the client waits `retry_delay_s` and retries forever.
-- **Nobody connected:** between rounds the server idles (`no connected clients; waiting for someone to come back`), keeps the port open and accepts reconnections at any time.
-- **Mid-round join:** a client that connects during a round is welcomed immediately and joins at the next round; the current round is neither extended nor restarted.
-- **End of run:** `FINISHED` carries the final weights (FedAvg) or consensus (probabilities) plus `final_test_acc`; each client writes `client_out/` and exits.
-- **Server stops or dies:** clients never give up. Every failed connection logs `connection problem (...)` and retries after `retry_delay_s` (3 s) until the server is back or the user presses Ctrl-C. There is no checkpoint, so a restarted server is a new run: it starts at round 0 with an untrained proxy, and a client that re-joins adopts whatever state the new run sends (its local history then holds repeated round numbers). Ctrl-C or an exception writes `summary.json` (`ended.reason`) and `metrics.png` with the stop point marked; a hard kill or power loss leaves only the CSV rows already flushed.
-
-**Configuration reference** (`server/config.json`):
-| Key | Shipped value | Meaning |
-|---|---|---|
-| `network.host` / `network.port` | `0.0.0.0` / `5000` | listen address and port |
-| `strategy` | `fedavg` | `fedavg` (main) or `logits` (secondary) |
-| `rounds` | `15` | federated rounds |
-| `expected_clients` / `expected_client_ids` | `4` / `c1..c4` | who the server waits for; other ids are refused |
-| `min_clients` | `1` | below this the run does not start |
-| `start_timeout_s` | `600` | start window |
-| `round_timeout_s` | `90` | round window |
-| `training.*` | `local_epochs 1`, `batch 64`, `lr 1e-3`, `adam` | sent to clients in every ROUND |
-| `model.architecture` | `cnn` | shared model for FedAvg; also the server's own model |
-| `paths.public_file` / `paths.test_file` / `paths.out_root` | `data/processed/...`, `runs` | inputs and where run folders go |
-| `encryption.enabled` / `encryption.key_file` | `true` / `secret.key` | Fernet on every frame |
-
-**Configuration reference** (`client/config.json`):
-| Key | Shipped value | Meaning |
-|---|---|---|
-| `server_host` / `server_port` | `100.70.85.123` / `5000` | pre-filled in your bundle |
-| `client_id` | `c1..c4` | must match one of the expected ids |
-| `architecture` | `cnn` | FedAvg needs the shared model; probabilities mode allows any preset |
-| `shard_file` | `data/processed/iid/<id>.npz` | switch to `noniid/` for the second experiment |
-| `partition` | inferred from `shard_file` | optional `iid` / `non-iid`; reported in HELLO and printed in the figure title. Inference reads the path (`iid/` vs `noniid/`), so switching `shard_file` is usually enough |
-| `public_file` | `data/processed/public.npz` | used by probabilities mode |
-| `connect_timeout_s` / `retry_delay_s` | `10` / `3` | per-attempt timeout, pause between retries |
-| `training_override` | `null` | optional per-client overrides; official runs use the defaults |
-| `log_file` | `null` | optional client log file |
-| `out_dir` | `client_out/<id>_<timestamp>` | where the final model and round history are written |
 
 **What the connection allows:** the server accepts exactly one conversation:
 a HELLO handshake, then one UPDATE per round. Everything else — another
@@ -175,18 +175,10 @@ against a running server.
 - `server.log` — full log of the run (including every disconnect/rejoin)
 - `metrics.csv` — round, wall time, participants, global-model test loss/accuracy
 - `client_metrics.csv` — per client per round: status (ok/miss/dead/bad-update), losses, update norm, clipping
-- `summary.json` — final numbers, strategy, per-client miss counts, and `ended` (reason: completed/interrupted/error + last round)
+- `summary.json` — final numbers, strategy, per-client miss counts
 - `model_final.pt` — final global model
 - `consensus_final.npy` — final consensus probabilities (probabilities mode only)
 - `run_config.json` — full configuration of the run
-- `metrics.png` — automatic figure: global test accuracy and loss (rounds that lost a client shaded), per-client local accuracy (line broken at every missed round), round duration (bars coloured when a client was missing), and a client-by-round participation matrix (answered / missed / dropped / rejected / no data); the title carries the strategy and the IID/non-IID partition reported by the clients. A run stopped with Ctrl-C or killed by an exception still gets this figure, with the stop point marked and `summary.json` saying `interrupted`; hard-killing the process writes neither. Redraw or restyle it from the CSVs without re-running: `python tools/replot.py runs/<timestamp>` (partition from `client_partitions` in the artifacts, else a `figure_meta.json` sidecar, else `--partition iid|non-iid`; `--label` adds free text, `--dpi` sets the resolution). The server machine needs `matplotlib` once (`pip install matplotlib`); clients never need it.
-
-**Each client's copy:** on `FINISHED` a client writes
-`client_out/<client_id>_<timestamp>/` with `final_model.pt` (the final global
-weights it received; `consensus_final.npy` in probabilities mode),
-`client_metrics.csv` (its round-by-round local loss/accuracy/norm) and
-`client_summary.json`. The server's `runs/` stays the authoritative record;
-`client_out/` is that machine's own copy of the result.
 
 **Networks:**
 - **Server machine:** allow Python through the Windows firewall on the server port
@@ -197,20 +189,10 @@ weights it received; `consensus_final.npy` in probabilities mode),
   VPN) on all four machines, join one shared network, and share the printed
   100.x address instead. Nothing else changes; the address only goes into
   `server_host`.
-- **Campus/guest Wi-Fi:** sometimes blocks device-to-device traffic, and some campuses forbid VPNs entirely — in that case use the same-network mode (a phone hotspot or the lab Wi-Fi) and leave Tailscale for off-campus. Test early; keep a hotspot as fallback.
+- **Campus/guest Wi-Fi:** sometimes blocks device-to-device traffic; test early,
+  keep a phone hotspot as fallback.
 - **Reconnections:** the server accepts them at any time; client identity is the
   `client_id`, never the IP, so reconnections survive a changed address.
-
-**Troubleshooting:**
-- **Port test False while the server prints `listening`:** wrong address, missing ACL grant, or the firewall rule is off. Run `tailscale ping` first, then `Test-NetConnection`; a working test shows `InterfaceAlias: Tailscale` and `SourceAddress: 100.x`.
-- **`bad handshake (connection closed by peer)` right after a port test:** normal — the test opens TCP and closes without a HELLO.
-- **`refused connection ... expected HELLO first`:** normal for probes and port tests.
-- **`unknown client_id`:** your `client_id` is not in `expected_client_ids` (`c1..c4`).
-- **`client not ready` or a public-size mismatch:** stale bundle or edited data; unzip the current bundle fresh.
-- **`Unexpected UTF-8 BOM` on startup:** your editor saved the JSON with a BOM. The current client/server read configs BOM-safely (`utf-8-sig`); update the bundle, or re-save the file as UTF-8 without BOM.
-- **Architecture mismatch in FedAvg:** the client refuses with a clear message; main runs use `cnn` everywhere.
-- **`no connected clients; waiting for someone to come back`:** normal after a full drop; the server keeps listening.
-- **Slow rounds:** `tools/bench.py` gives your per-round time; typical full-size rounds take 15-30 s.
 
 **Team notes:**
 - Roles, duties, session steps: `TEAM.md`.
@@ -218,7 +200,9 @@ weights it received; `consensus_final.npy` in probabilities mode),
   `python tools/protocol_selftest.py --mode server` (it exercises both the
   FedAvg delta round and the probabilities rounds).
 
-**Sharing this repository:** the GitHub repository carries code and docs only —
-no shards, no `secret.key`, no run outputs, no private notes. Your shard and
-the key arrive in your private bundle; never commit `secret.key`. If a bundle
-leaks, say so in the group and the key gets rotated for everyone.
+**Your local role:** this checkout is configured for client `c4`. Start from
+`START_HERE.txt`; run the setup and self-check commands there before joining a
+session. Your live client should keep `client_id` set to `c4` and use the c4
+shard. Tailscale is installed on this computer; sign in to the team's shared
+network when the invitation is available, then put the server's current
+Tailscale address in `client/config.json` (or pass `--server-host` on launch).

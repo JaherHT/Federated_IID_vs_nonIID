@@ -1,0 +1,112 @@
+{
+  "transport": "central_relay",
+  "computation": "elected_client",
+  "direct_peer_to_peer": false,
+  "policy_runs": {
+    "round_robin": [
+      {
+        "dataset": "fashion_mnist",
+        "strategy": "fedavg",
+        "partition": "iid",
+        "architecture": "delegated",
+        "policy": "round_robin",
+        "aggregation_method": "fedavg",
+        "rounds": 8,
+        "clients": 4,
+        "classes": 10,
+        "model": "cnn",
+        "samples_per_client": 256,
+        "test_samples": 512,
+        "accuracy": 0.691406,
+        "loss": 0.836958,
+        "bytes_sent": 7019828,
+        "bytes_received": 4349080,
+        "status": "PASS",
+        "run": "runs\\benchmark_smoke_delegated_round_robin_fedavg_20261203_133442_618781\\fashion_mnist_fedavg"
+      }
+    ],
+    "adaptive": [
+      {
+        "dataset": "fashion_mnist",
+        "strategy": "fedavg",
+        "partition": "iid",
+        "architecture": "delegated",
+        "policy": "adaptive",
+        "aggregation_method": "median",
+        "rounds": 3,
+        "clients": 4,
+        "classes": 10,
+        "model": "cnn",
+        "samples_per_client": 128,
+        "test_samples": 512,
+        "accuracy": 0.5,
+        "loss": 1.873588,
+        "bytes_sent": 2554320,
+        "bytes_received": 1539720,
+        "status": "PASS",
+        "run": "runs\\benchmark_smoke_delegated_adaptive_median_20261203_132945_443239\\fashion_mnist_fedavg"
+      }
+    ],
+    "lottery": [
+      {
+        "dataset": "uci_har",
+        "strategy": "logits",
+        "partition": "iid",
+        "architecture": "delegated",
+        "policy": "lottery",
+        "aggregation_method": "trimmed_mean",
+        "rounds": 3,
+        "clients": 4,
+        "classes": 6,
+        "model": "mlp_tabular",
+        "samples_per_client": 128,
+        "test_samples": 512,
+        "accuracy": 0.541016,
+        "loss": 1.607676,
+        "bytes_sent": 88436,
+        "bytes_received": 71152,
+        "status": "PASS",
+        "run": "runs\\benchmark_smoke_delegated_lottery_trimmed_mean_20261203_132955_321152\\uci_har_logits"
+      }
+    ]
+  },
+  "round_robin_live_sequence": [
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "failover_history": [
+    {
+      "round": 1,
+      "attempt": 1,
+      "selected": "c1",
+      "policy": "round_robin",
+      "method": "fedavg",
+      "status": "failed",
+      "error": "selected client disconnected"
+    },
+    {
+      "round": 1,
+      "attempt": 2,
+      "selected": "c2",
+      "policy": "round_robin",
+      "method": "fedavg",
+      "status": "completed",
+      "error": null
+    },
+    {
+      "round": 2,
+      "attempt": 1,
+      "selected": "c3",
+      "policy": "round_robin",
+      "method": "fedavg",
+      "status": "completed",
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, digits=2) => v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('es-EC', {maximumFractionDigits:digits, minimumFractionDigits:digits});
+const pct = v => v == null ? '—' : `${fmt(v * 100, 1)}%`;
+const num = v => fmt(v, 0);
+const labels = {live:'En vivo',completed:'Completado',interrupted:'Interrumpido',error:'Error',stale:'Sin señal reciente',archive:'Registro guardado',starting:'Iniciando',waiting_clients:'Esperando clientes',collecting:'Entrenamiento local',aggregating:'Agregando y evaluando',evaluating:'Evaluando modelo inicial',saving:'Guardando modelo',connected:'Conectado',training:'Entrenando',updated:'Actualización recibida',missed:'Sin respuesta',offline:'Desconectado',rejected:'Rechazado',not_connected:'Sin conexión registrada',archived:'Registro guardado',unknown:'Sin reportar',mixed:'Mixta',iid:'IID','non-iid':'non-IID'};
+const label = key => labels[key] || key || '—';
+const state = {runs:[], id:null, followLive:true, run:null, page:'overview', metric:'test_acc', distributions:null, compareData:null, connected:false};
+Object.assign(labels,{connecting:'Conectando al servidor',retrying:'Reintentando conexión',waiting_round:'Conectado · esperando ronda',ready:'Datos y modelo listos',data_present:'Archivos preparados presentes',metadata_only:'Solo metadatos · faltan muestras',external_data:'Datos externos · sin integrar'});
+Object.assign(labels,{selecting_aggregator:'Midiendo y eligiendo agregador',delegating:'Cliente agregando',round_pause:'Pausa entre rondas',aggregated:'Agregó esta ronda',centralized:'CenFL · servidor fijo',delegated:'Cliente elegido · relay central',round_robin:'Round-Robin',lottery:'Lotería uniforme',adaptive:'Adaptativa',fedavg:'Media ponderada (FedAvg)',median:'Mediana por coordenada',trimmed_mean:'Media recortada'});
+const pages = {overview:'Vista general',clients:'Clientes federados',training:'Entrenamiento',aggregation:'Agregación y elecciones',compare:'IID vs non-IID',data:'Distribución de datos',settings:'Configuración'};
+const blank = text => `<div class="blank">${escapeHTML(text)}</div>`;
+const fact = (name, value) => `<div class="fact"><span>${escapeHTML(name)}</span><strong>${escapeHTML(value ?? '—')}</strong></div>`;
+const kpi = (name, value, note, accent=false, compact=false) => `<article class="kpi ${accent?'accent':''} ${compact?'compact':''}"><div class="kpi-top">${escapeHTML(name)}<span>◈</span></div><strong>${escapeHTML(value)}</strong><small>${escapeHTML(note)}</small></article>`;
+
+async function api(path) {
+  const response = await fetch(path, {cache:'no-store', signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+function setOptions(select, options, desired) {
+  const signature = JSON.stringify(options);
+  if (select.dataset.options !== signature) {
+    select.innerHTML = options.map(o => `<option value="${escapeHTML(o.value)}">${escapeHTML(o.text)}</option>`).join('');
+    select.dataset.options = signature;
+  }
+  if (desired != null && options.some(o=>o.value===desired)) select.value=desired;
+}
+
+function showPage(page) {
+  const previousPage=state.page;
+  state.page = pages[page] ? page : 'overview';
+  document.querySelectorAll('nav button').forEach(b => {
+    b.classList.toggle('active', b.dataset.page === state.page);
+    if (b.dataset.page === state.page) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  $('page-title').textContent = pages[state.page];
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('hidden', p.id !== `page-${state.page}` || (!state.run && !['data','compare'].includes(state.page))));
+  $('empty').classList.toggle('hidden', !!state.run || ['data','compare'].includes(state.page));
+  if(previousPage!==state.page)window.scrollTo(0,0);
+  $('console-panel').classList.toggle('hidden',!['overview','clients'].includes(state.page));
+  $('dataset-inventory-panel').classList.toggle('hidden',state.page!=='data');
+  if (state.run) renderRun();
+  if (state.page === 'compare' && previousPage !== 'compare') renderComparison().catch(connectionError);
+  if (state.page === 'data') loadDistributions().catch(connectionError);
+}
+
+function chart(target, series, key, percent=false) {
+  const all = series.flatMap(s => s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number'));
+  if (!all.length) { $(target).innerHTML=blank('Las métricas aparecerán al finalizar la primera evaluación.'); return; }
+  const W=Math.max(300,$(target).clientWidth||760),H=$(target).clientHeight||275,L=55,R=22,T=18,B=38, width=W-L-R,height=H-T-B;
+  const maxRound=Math.max(1,...all.map(r=>r.round));
+  const maxY=percent?1:Math.max(.01,...all.map(r=>r[key]))*1.12;
+  const x=r=>L+r/maxRound*width, y=v=>T+height-v/maxY*height;
+  const grid=Array.from({length:5},(_,i)=>{const value=maxY*i/4;return `<line x1="${L}" x2="${W-R}" y1="${y(value)}" y2="${y(value)}" stroke="#1c314a" stroke-dasharray="3 5"/><text x="${L-12}" y="${y(value)+4}" text-anchor="end">${percent?Math.round(value*100)+'%':value.toFixed(2)}</text>`;}).join('');
+  const divisions=Math.min(6,maxRound,Math.max(2,Math.floor(W/90)));
+  const ticks=[...new Set(Array.from({length:divisions+1},(_,i)=>Math.round(i*maxRound/divisions)))];
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHTML(percent?'Accuracy':'Loss')} por ronda"><title>${escapeHTML(percent?'Accuracy':'Loss')} por ronda; los puntos incluyen su valor.</title>${grid}${ticks.map(t=>`<text x="${x(t)}" y="${H-13}" text-anchor="middle">${t}</text>`).join('')}<text x="${W-R}" y="${H-1}" text-anchor="end">Ronda</text>`;
+  for (const s of series) {
+    const rows=s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number');
+    let previous=null;
+    const path=rows.map(r=>{const command=previous!==null && r.round===previous+1?'L':'M';previous=r.round;return `${command}${x(r.round).toFixed(2)},${y(r[key]).toFixed(2)}`;}).join(' ');
+    svg+=`<path class="line" d="${path}" stroke="${s.color}"/>`;
+    svg+=rows.map(r=>`<circle cx="${x(r.round)}" cy="${y(r[key])}" r="3.6" fill="${s.color}" stroke="#0c1b2e" stroke-width="1.7"><title>${escapeHTML(s.name)} · Ronda ${r.round}: ${escapeHTML(percent?pct(r[key]):fmt(r[key],4))}</title></circle>`).join('');
+  }
+  $(target).innerHTML=svg+'</svg>';
+}
+
+function clientCard(c, detailed=false) {
+  const m=c.metrics || {};
+  const good=['connected','training','updated','aggregating','aggregated'].includes(c.status), bad=['offline','rejected'].includes(c.status);
+  return `<article class="node-card"><div class="node-top"><div class="node-title"><span class="node-avatar">${escapeHTML(c.id.slice(-2).toUpperCase())}</span>Cliente ${escapeHTML(c.id)}</div><span class="node-status ${good?'good':bad?'bad':['missed','stale','not_connected'].includes(c.status)?'warning':''}">${escapeHTML(label(c.status))}</span></div><div class="node-metrics"><div><small>Accuracy local</small><strong>${pct(m.local_acc)}</strong></div><div><small>Muestras locales</small><strong>${num(c.n_train)}</strong></div>${detailed?`<div><small>Loss local</small><strong>${fmt(m.local_loss,4)}</strong></div><div><small>Entrenamiento</small><strong>${m.train_seconds==null?'—':fmt(m.train_seconds,1)+' s'}</strong></div><div><small>Norma actualización</small><strong>${fmt(m.update_norm,3)}</strong></div><div><small>Rondas sin aporte</small><strong>${num(c.misses)}</strong></div>`:''}</div><div class="node-foot">${escapeHTML(label(c.partition))} · ${escapeHTML(c.architecture||'Arquitectura sin reportar')}${detailed && c.address?' · '+escapeHTML(c.address):''}${m.round!=null?' · Último registro: ronda '+escapeHTML(m.round):''}</div></article>`;
+}
+
+function renderRun() {
+  const r=state.run;if(!r)return;
+  const latest=r.metrics.at(-1)||{}, first=r.metrics[0]||{};
+  const connected=r.status==='live'?r.clients.filter(c=>!['offline','rejected','not_connected'].includes(c.status)).length:null;
+  const expected=r.config.expected_clients ?? r.live.expected_clients ?? r.clients.length;
+  const completed=latest.round||0,total=r.config.rounds||r.live.total_rounds||0;
+  const phase=r.status==='live'?r.live.phase:r.status;
+  $('run-subtitle').textContent=`${r.dataset||'Dataset sin reportar'} · ${r.strategy.toUpperCase()} · ${label(r.partition)} · ${r.model||'Modelo sin reportar'} · ${r.id}`;
+  $('run-status').textContent=label(r.status).toUpperCase();
+  $('run-status').className='badge '+(r.status==='live'?'live':r.status==='stale'?'warn':'');
+  $('client-count').textContent=r.clients.length;
+  const diff=latest.test_acc!=null && first.test_acc!=null?(latest.test_acc-first.test_acc)*100:null;
+  $('kpis').innerHTML=kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp respecto a la ronda 0`,true)+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación del modelo global')+kpi('Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo');
+  chart('main-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],state.metric,state.metric==='test_acc');
+  chart('accuracy-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],'test_acc',true);
+  chart('loss-chart',[{rows:r.metrics,color:'#48cfcc',name:'Modelo global'}],'test_loss');
+  $('chart-caption').textContent=`${state.metric==='test_acc'?'Accuracy':'Loss'} de test · ${r.metrics.length} evaluaciones registradas`;
+  const elapsed=r.status==='live' && r.live.round_started_at?Date.now()/1000-r.live.round_started_at:null;
+  $('coordinator').innerHTML=`<div class="phase">${escapeHTML(label(phase))}</div><p class="muted">${escapeHTML(r.strategy==='fedavg'?'Promedio ponderado de deltas del modelo.':'Consenso de probabilidades y destilación.')}</p><div class="progress-label"><span>Progreso del experimento</span><strong>${total?Math.round(completed/total*100):0}%</strong></div><div class="progress"><div style="width:${total?Math.min(100,completed/total*100):0}%"></div></div><div class="facts">${fact('Modelo',r.model)}${fact('Parámetros',num(r.model_params))}${fact('Cifrado',r.config.encryption_enabled?'Fernet activo':'Desactivado')}${fact('Ronda actual',r.status==='live'?num(r.live.round):num(completed))}${fact(elapsed==null?'Muestras públicas':'Tiempo de ronda',elapsed==null?num(r.public_samples):fmt(Math.max(0,elapsed),0)+' s')}</div>`;
+  $('overview-clients').innerHTML=r.clients.map(c=>clientCard(c)).join('')||blank('Esperando la primera conexión.');
+  if(latest.bytes_sent_total!=null) {
+    $('coordinator').insertAdjacentHTML('beforeend',`<div class="facts">${fact('Enviado · acumulado',fmt(latest.bytes_sent_total/1024,1)+' KiB')}${fact('Recibido · acumulado',fmt(latest.bytes_received_total/1024,1)+' KiB')}</div><p class="muted footnote">Tramas de aplicación, con cifrado si está activo. No incluye cabeceras TCP/IP.</p>`);
+  }
+  $('client-details').innerHTML=r.clients.map(c=>clientCard(c,true)).join('')||blank('Aún no hay clientes registrados.');
+  $('events').innerHTML=r.events.slice(-14).reverse().map(line=>{
+    const parts=line.split(' | ');const time=parts.shift();return `<div class="event ${/WARNING|ERROR|OFFLINE/.test(line)?'warning':''}"><small>${escapeHTML(time)}</small>${escapeHTML(parts.join(' · ')||line)}</div>`;
+  }).join('')||blank('Los eventos aparecerán cuando el servidor esté en marcha.');
+  const roundNumbers=[...new Set(r.clients.flatMap(c=>c.history.map(h=>h.round)))].sort((a,b)=>a-b);
+  $('participation').innerHTML=roundNumbers.length?`<table><thead><tr><th>Cliente</th>${roundNumbers.map(n=>`<th>R${n}</th>`).join('')}</tr></thead><tbody>${r.clients.map(c=>`<tr><td>${escapeHTML(c.id)}</td>${roundNumbers.map(n=>{const row=c.history.find(h=>h.round===n);const status=row?.status||'none';return `<td><span class="cell ${escapeHTML(status)}" title="${escapeHTML(c.id)} · ronda ${n}: ${escapeHTML(status)}">${status==='ok'?'✓':status==='none'?'·':'!'}</span></td>`;}).join('')}</tr>`).join('')}</tbody></table>`:blank('Sin rondas registradas.');
+  $('rounds-table').innerHTML=r.metrics.length?`<table><thead><tr><th>Ronda</th><th>Accuracy</th><th>Loss</th><th>Actualizaciones</th><th>Clientes activos</th><th>Duración</th><th>Norma agregada</th></tr></thead><tbody>${r.metrics.slice().reverse().map(m=>`<tr><td>${num(m.round)}${m.round===0?' · Inicial':''}</td><td>${pct(m.test_acc)}</td><td>${fmt(m.test_loss,4)}</td><td>${num(m.updates_ok)}</td><td>${num(m.clients_alive)}</td><td>${fmt(m.wall_s,1)} s</td><td>${fmt(m.agg_norm,3)}</td></tr>`).join('')}</tbody></table>`:blank('Esperando la evaluación inicial.');
+  const t=r.config.training||{};
+  $('config').innerHTML=[['Estrategia',r.strategy.toUpperCase()],['Partición reportada',label(r.partition)],['Modelo',r.model],['Rondas',num(total)],['Épocas locales',t.local_epochs],['Batch size',t.batch_size],['Learning rate',t.lr],['Optimizador',t.optimizer],['Timeout por ronda',r.config.round_timeout_s==null?null:r.config.round_timeout_s+' s'],['Privacidad diferencial',r.config.dp?.enabled?'Habilitada':'Desactivada'],['Inicio registrado',r.started_at],['Conjunto de test',r.config.test_file],['Directorio de resultados','runs/'+r.id]].map(([a,b])=>fact(a,b)).join('');
+  $('artifacts').innerHTML=r.artifacts.map(a=>`<div class="artifact">${['metrics.csv','client_metrics.csv','summary.json','metrics.png'].includes(a.name)?`<a href="/api/download?id=${encodeURIComponent(r.id)}&file=${encodeURIComponent(a.name)}">${escapeHTML(a.name)}</a>`:`<strong>${escapeHTML(a.name)}</strong>`}<span>${fmt(a.bytes/1024,1)} KB</span></div>`).join('')||blank('Los artefactos aparecerán al registrar resultados.');
+  renderAggregation(r);
+}
+
+function renderAggregation(r) {
+  const history=r.aggregation_history||[], last=history.at(-1);
+  const delegated=r.architecture==='delegated';
+  const completed=history.filter(e=>e.status==='completed');
+  const aggregation=r.config.aggregation||{};
+  const selected=last?.selected||(delegated?'Por elegir':'server');
+  const policy=delegated?label(aggregation.policy||last?.policy||'adaptive'):'Servidor fijo';
+  const method=label(aggregation.method||last?.method||'fedavg');
+  const coordinatorDescription=$('coordinator').querySelector('p.muted');
+  if(coordinatorDescription)coordinatorDescription.textContent=`${r.strategy==='fedavg'?'Deltas de pesos':'Probabilidades públicas'} · ${method}`;
+  const changes=completed.slice(1).filter((e,i)=>e.selected!==completed[i].selected).length;
+  const centralRounds=r.metrics.filter(m=>m.round>0 && m.updates_ok>0);
+  $('aggregation-title').textContent=delegated?'Un cliente distinto puede agregar cada ronda':'El servidor agrega en cada ronda';
+  $('aggregation-description').textContent=delegated?'El historial distingue una elección de un cálculo completado.':'CenFL: los clientes entrenan localmente y el servidor construye y evalúa el modelo global.';
+  $('candidate-panel').classList.toggle('hidden',!delegated);
+  $('aggregation-history-title').textContent=delegated?'Elecciones, cambios y resultados':'Agregaciones completadas en el servidor';
+  $('aggregation-mode').textContent=label(r.architecture||'centralized');
+  $('election-overview').innerHTML=`<div class="election-summary"><div><strong>${escapeHTML(selected==='server'?'Servidor central':selected==='Por elegir'?selected:'Cliente '+selected)}</strong><p class="muted">${escapeHTML(policy)} · ${escapeHTML(method)}${last?' · Ronda '+last.round:''}</p></div><span class="badge ${last?.status==='completed'?'live':last?.status==='failed'?'warn':''}">${escapeHTML(last?last.status==='completed'?'Cálculo completado':last.status==='failed'?'Intento fallido':'Elección registrada':delegated?'Esperando actualizaciones':'Agregación central')}</span></div><p class="muted footnote">${delegated?'El cliente elegido calcula la agregación. El coordinador sigue transportando las actualizaciones y evaluando el modelo.':'El servidor calcula la agregación; esta ejecución no cambia el rol entre clientes.'}</p>`;
+  $('aggregation-kpis').innerHTML=kpi('Último agregador',selected==='server'?'Servidor':selected,last?'Ronda '+last.round:'Todavía sin elección',true)+kpi('Cálculos completados',num(completed.length),delegated?'Confirmados por respuesta del cliente':'Esta ejecución utiliza el servidor')+kpi('Cambios de cliente',num(changes),'Entre agregaciones completadas')+kpi('Intentos fallidos',num(history.filter(e=>e.status==='failed').length),'Sin reemplazo silencioso por el servidor');
+  if(!delegated)$('aggregation-kpis').innerHTML=kpi('Agregador fijo','Servidor','CenFL · sin elección de clientes',true)+kpi('Rondas agregadas',num(centralRounds.length),'Con al menos una actualización válida')+kpi('Método',method,'Calculado en el coordinador',false,true)+kpi('Último cálculo',centralRounds.length?fmt(centralRounds.at(-1).aggregation_seconds*1000,2)+' ms':'—','Tiempo de agregación; excluye evaluación');
+  const clients=r.clients.slice(0,8), H=Math.max(290,clients.length*68+50), center=H/2;
+  const nodes=clients.map((c,i)=>{
+    const y=35+i*(H-70)/Math.max(1,clients.length-1);
+    return `<path d="M166 ${y} L235 ${y} L292 ${center}" stroke="#335879" fill="none" marker-end="url(#flow-arrow)"/><rect x="20" y="${y-22}" width="146" height="44" rx="8" fill="${c.id===selected?'#113c3d':'#142b46'}" stroke="${c.id===selected?'#48cfcc':'#335879'}"/><text x="93" y="${y+5}" text-anchor="middle">Cliente ${escapeHTML(c.id.slice(0,14))}</text>`;
+  }).join('');
+  $('aggregation-flow').innerHTML=`<svg class="aggregation-graph" viewBox="0 0 760 ${H}" role="img" aria-label="Clientes envían actualizaciones al coordinador, que las reenvía al agregador elegido y recibe el resultado"><defs><marker id="flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#6594c2"/></marker></defs>${nodes}<rect x="295" y="${center-45}" width="174" height="90" rx="12" fill="#152e4e" stroke="#77acff"/><text x="382" y="${center-5}" text-anchor="middle">Coordinador</text><text class="graph-small" x="382" y="${center+20}" text-anchor="middle">${delegated?'Relay + evaluación':'Agregación + evaluación'}</text>${delegated?`<path d="M470 ${center-12} L576 ${center-12}" fill="none" stroke="#48cfcc" stroke-width="2" marker-end="url(#flow-arrow)"/><text class="graph-small" x="522" y="${center-26}" text-anchor="middle">Actualizaciones</text><rect x="580" y="${center-45}" width="160" height="90" rx="12" fill="#113c3d" stroke="#48cfcc"/><text x="660" y="${center-5}" text-anchor="middle">${escapeHTML(selected.slice(0,18))}</text><text class="graph-small" x="660" y="${center+20}" text-anchor="middle">Rol de agregador</text><path d="M580 ${center+45} L580 ${center+80} L382 ${center+80} L382 ${center+48}" fill="none" stroke="#48cfcc" stroke-dasharray="5 4" marker-end="url(#flow-arrow)"/><text class="graph-small" x="485" y="${center+102}" text-anchor="middle">Resultado agregado</text>`:''}</svg>`;
+  $('aggregation-scope').textContent=delegated?'Primera etapa: cálculo distribuido con transporte central. No hay enlaces directos P2P entre clientes. Los datos de entrenamiento no se transmiten; el agregador recibe deltas o probabilidades individuales.':'CenFL: el servidor mantiene el rol de agregador en todas las rondas.';
+  if(!delegated) {
+    const graph=$('aggregation-flow').querySelector('svg');
+    graph.setAttribute('aria-label','CenFL: los clientes envían actualizaciones; el servidor agrega y evalúa el modelo global.');
+    graph.insertAdjacentHTML('beforeend',`<path d="M470 ${center} L575 ${center}" fill="none" stroke="#77acff" stroke-width="2" marker-end="url(#flow-arrow)"/><rect x="580" y="${center-45}" width="160" height="90" rx="12" fill="#142b46" stroke="#77acff"/><text x="660" y="${center-5}" text-anchor="middle">Modelo global</text><text class="graph-small" x="660" y="${center+20}" text-anchor="middle">Evaluado en test</text>`);
+  }
+  const reason={highest_resource_score:'Mayor puntuación de recursos',next_active_registered_client:'Siguiente cliente activo en el orden registrado',uniform_seeded_draw:'Sorteo uniforme entre candidatos activos'};
+  $('candidate-table').innerHTML=last?`<p class="muted">${escapeHTML(reason[last.reason]||last.reason)} · ${escapeHTML(label(last.policy))}</p><table><thead><tr><th>Cliente</th><th>CPU usada</th><th>RAM usada</th><th>RTT</th><th>Fiabilidad</th><th>Elegido antes</th><th>Score</th><th>Elección</th></tr></thead><tbody>${last.candidates.map(c=>`<tr><td>${escapeHTML(c.id)}</td><td>${c.cpu==null?'—':fmt(c.cpu,1)+'%'}</td><td>${c.ram==null?'—':fmt(c.ram,1)+'%'}</td><td>${fmt(c.latency_ms,2)} ms</td><td>${pct(c.reliability)}</td><td>${num(c.selections_before)}</td><td>${fmt(last.scores?.[c.id],4)}</td><td>${c.id===last.selected?'Elegido':'—'}</td></tr>`).join('')}</tbody></table>`:blank(delegated?'Los candidatos aparecerán después de recibir las actualizaciones de la primera ronda.':'No hay elecciones de clientes en una ejecución centralizada.');
+  $('election-table').innerHTML=history.length?`<table><thead><tr><th>Ronda</th><th>Intento</th><th>Agregador</th><th>Política</th><th>Método</th><th>Resultado</th><th>Cálculo</th><th>Contribuyentes</th></tr></thead><tbody>${history.slice().reverse().map(e=>`<tr><td>${e.round}</td><td>${e.attempt}</td><td>${escapeHTML(e.selected)}</td><td>${escapeHTML(label(e.policy))}</td><td>${escapeHTML(label(e.method))}</td><td title="${escapeHTML(e.error||'')}">${e.status==='completed'?'Completado':e.status==='failed'?'Fallido':'Pendiente'}</td><td>${e.aggregation_seconds==null?'—':fmt(e.aggregation_seconds*1000,2)+' ms'}</td><td>${escapeHTML(e.contributors?.join(', ')||'—')}</td></tr>`).join('')}</tbody></table>`:blank('Sin elecciones registradas.');
+  if(!delegated)$('election-table').innerHTML=centralRounds.length?`<table><thead><tr><th>Ronda</th><th>Agregador</th><th>Método</th><th>Actualizaciones</th><th>Cálculo</th><th>Accuracy</th></tr></thead><tbody>${centralRounds.slice().reverse().map(m=>`<tr><td>${num(m.round)}</td><td>Servidor</td><td>${escapeHTML(label(m.aggregation_method||'fedavg'))}</td><td>${num(m.updates_ok)}</td><td>${fmt(m.aggregation_seconds*1000,2)} ms</td><td>${pct(m.test_acc)}</td></tr>`).join('')}</tbody></table>`:blank('Esperando la primera agregación del servidor.');
+}
+
+function connectionError(error) {
+  state.connected=false;
+  $('connection').textContent='Sin conexión';$('connection').className='badge warn';
+  $('notice').className='notice error';
+  $('notice').textContent='No se pudo actualizar el monitor. Los valores visibles son la última lectura; se reintentará automáticamente.';
+  console.warn('Monitor:',error.message);
+}
+
+async function refresh() {
+  try {
+    const [catalog,live]=await Promise.all([api('/api/runs'),api('/api/live')]);state.runs=catalog.runs;
+    renderConsole(live);
+    if(state.followLive)state.id=state.runs.find(r=>r.status==='live')?.id||(state.runs.some(r=>r.id===state.id)?state.id:null);
+    else if(!state.runs.some(r=>r.id===state.id)){state.followLive=true;state.id=null;}
+    const options=state.runs.map(r=>({value:r.id,text:`${r.dataset||'Sin dataset'} · ${label(r.architecture||'centralized')} · ${r.id} · ${label(r.partition)} · ${label(r.status)}`}));
+    setOptions($('run-select'),[{value:'__live__',text:'En vivo · esperar servidor'},...options],state.followLive?'__live__':state.id);
+    const wanted=state.id;
+    const run=wanted?await api('/api/run?id='+encodeURIComponent(wanted)):null;
+    if(wanted!==state.id)return;
+    state.run=run;state.connected=true;
+    $('connection').className='badge live';$('connection').textContent='Monitor conectado';
+    $('notice').className='notice';
+    $('notice').textContent=run?(run.status==='live'?'Actualización automática cada 1,5 s · Datos reales del coordinador y sus clientes.':run.status==='stale'?'El coordinador dejó de enviar señal. Se conservan sus últimos registros, pero no se confirma que siga activo.':'Consulta de una ejecución guardada · Sus métricas no representan conexiones actuales.'):'Esperando servidor local. Los clientes iniciados por consola aparecen abajo, incluso si están reintentando conectarse. Puedes seleccionar una ejecución histórica en el menú.';
+    $('last-update').textContent='Última lectura: '+new Date().toLocaleTimeString('es-EC')+' · Solo lectura';
+    showPage(state.page);
+    const previousA=$('compare-a').value, previousB=$('compare-b').value;
+    setOptions($('compare-a'),options,previousA||state.runs.find(r=>r.partition==='iid')?.id||options[0]?.value);
+    setOptions($('compare-b'),options,previousB||state.runs.find(r=>r.partition==='non-iid')?.id||options[1]?.value||options[0]?.value);
+    if(state.page==='compare')await renderComparison();
+  } catch(error) {connectionError(error);}
+}
+
+function renderConsole(payload) {
+  const clients=payload.clients||[];
+  const active=clients.filter(c=>c.active).length;
+  if(!state.run)$('client-count').textContent=active;
+  $('console-count').textContent=active?`${active} ACTIVOS`:'ESPERANDO';
+  const ids=[...new Set([...(payload.expected_ids||[]),...clients.map(c=>c.client_id)])];
+  $('console-clients').innerHTML=ids.map(id=>{
+    const matches=clients.filter(c=>c.client_id===id);
+    if(!matches.length)return `<article class="node-card"><div class="node-top"><strong>Cliente ${escapeHTML(id)}</strong><span class="node-status">Esperando proceso</span></div><p class="muted">Sin proceso local observado.</p></article>`;
+    return matches.map(c=>`<article class="node-card"><div class="node-top"><strong>Cliente ${escapeHTML(c.client_id)}</strong><span class="node-status ${c.active?'good':''}">${escapeHTML(label(c.status))}</span></div><div class="facts">${fact('Dataset',c.dataset)}${fact('Partición',label(c.partition))}${fact('Destino',`${c.server_host}:${c.server_port}`)}${fact('Muestras',num(c.n_train))}${fact('Proceso',c.pid)}${fact('Ronda',num(c.round))}</div>${c.reason?`<p class="muted footnote">${escapeHTML(c.reason)}</p>`:''}</article>`).join('');
+  }).join('')||blank('Esperando clientes iniciados con python -m client.client.');
+}
+
+async function renderComparison() {
+  const a=$('compare-a').value,b=$('compare-b').value;
+  if(!a||!b){$('compare-warning').textContent='Necesitas dos ejecuciones para comparar IID y non-IID.';$('compare-chart').innerHTML=blank('Todavía no hay dos ejecuciones disponibles.');$('compare-summary').innerHTML='';return;}
+  const [ra,rb]=await Promise.all([api('/api/run?id='+encodeURIComponent(a)),api('/api/run?id='+encodeURIComponent(b))]);
+  if(a!==$('compare-a').value||b!==$('compare-b').value)return;
+  state.compareData=[ra,rb];
+  const warnings=[];
+  if(ra.architecture!==rb.architecture)warnings.push('Difiere la arquitectura de coordinación.');
+  if(JSON.stringify(ra.config.aggregation)!==JSON.stringify(rb.config.aggregation))warnings.push('Difieren método o política de agregación.');
+  if(ra.dataset!==rb.dataset)warnings.push('Son datasets distintos: esta comparación no aísla el efecto IID/non-IID.');
+  if(a===b)warnings.push('Selecciona dos ejecuciones distintas.');
+  if(![ra.partition,rb.partition].includes('iid')||![ra.partition,rb.partition].includes('non-iid'))warnings.push('No hay un par etiquetado IID / non-IID; revisa las particiones reportadas.');
+  for(const [name,va,vb] of [['estrategia',ra.strategy,rb.strategy],['modelo',JSON.stringify(ra.config.model),JSON.stringify(rb.config.model)],['privacidad diferencial',JSON.stringify(ra.config.dp),JSON.stringify(rb.config.dp)],['entrenamiento',JSON.stringify(ra.config.training),JSON.stringify(rb.config.training)],['conjunto de test',ra.config.test_file,rb.config.test_file],['rondas planificadas',ra.config.rounds,rb.config.rounds],['clientes esperados',JSON.stringify(ra.config.expected_client_ids),JSON.stringify(rb.config.expected_client_ids)],['semilla',ra.config.seed,rb.config.seed],['pool de entrenamiento',ra.config.experiment?.pool_sha256,rb.config.experiment?.pool_sha256]]) {
+    if(va!==vb)warnings.push(`Difiere ${name}.`);
+  }
+  if(['live','stale'].includes(ra.status)||['live','stale'].includes(rb.status))warnings.push('Alguna ejecución está en curso o no tiene cierre confirmado.');
+  $('compare-warning').textContent=warnings.length?warnings.join(' '):'Configuración registrada compatible. Para un experimento controlado, verifica también datos, semillas y asignación de clientes.';
+  const ma=new Map(ra.metrics.map(r=>[r.round,r]));
+  const common=rb.metrics.filter(r=>ma.has(r.round)&&r.test_acc!=null&&ma.get(r.round).test_acc!=null).sort((x,y)=>x.round-y.round);
+  const last=common.at(-1),accA=last?ma.get(last.round).test_acc:null,accB=last?.test_acc;
+  $('compare-summary').innerHTML=kpi('A · '+label(ra.partition),pct(accA),'Accuracy en la última ronda común',true)+kpi('B · '+label(rb.partition),pct(accB),'Accuracy en la última ronda común')+kpi('Diferencia A − B',last?fmt((accA-accB)*100,1)+' pp':'—','No implica significancia estadística')+kpi('Ronda común',last?num(last.round):'—','Comparación con el mismo presupuesto de rondas');
+  chart('compare-chart',[{rows:ra.metrics,color:'#77acff',name:'A · '+ra.id},{rows:rb.metrics,color:'#48cfcc',name:'B · '+rb.id}],'test_acc',true);
+}
+
+async function loadDistributions() {
+  if(!state.distributions) {
+    const [distributions,inventory]=await Promise.all([api('/api/distributions'),api('/api/datasets')]);
+    state.distributions=distributions;
+    $('dataset-inventory').innerHTML=`<table><thead><tr><th>Dataset</th><th>Estado</th><th>Train privado</th><th>Público</th><th>Test</th><th>Archivos</th><th>Ubicación</th></tr></thead><tbody>${inventory.datasets.map(d=>`<tr><td>${escapeHTML(d.name)}</td><td>${escapeHTML(label(d.status))}</td><td>${num(d.train)}</td><td>${num(d.public)}</td><td>${num(d.test)}</td><td>${num(d.files)}</td><td>${escapeHTML(d.path)}</td></tr>`).join('')}</tbody></table>`;
+    setOptions($('dataset'),[{value:'run',text:'Ejecución seleccionada'},{value:'legacy',text:'Fashion-MNIST · IID / non-IID original'},...Object.entries(distributions.datasets).map(([id,d])=>({value:id,text:`${d.display_name||id} · IID / Dirichlet`}))],$('dataset').value);
+  }
+  renderDistributions();
+}
+
+function renderDistributions() {
+  if(!state.distributions)return;
+  const dataset=$('dataset').value;
+  const data=dataset==='run'?state.run?.config.experiment:dataset==='legacy'?state.distributions.legacy:state.distributions.datasets[dataset];
+  const options=[];
+  if(dataset==='run')options.push({value:'run',text:data?label(data.partition):'Sin metadatos de muestras'});
+  if(dataset==='legacy') {
+    for(const key of ['iid','noniid'])if(data?.[key])options.push({value:key,text:key==='iid'?'IID · Mezcla uniforme':'non-IID · Orden por etiquetas'});
+  }
+  if(!['legacy','run'].includes(dataset)) {
+    for(const seed of Object.keys(data?.iid||{}))options.push({value:seed+'|iid',text:seed+' · IID'});
+    for(const [seed,alphas] of Object.entries(data?.dirichlet||{}))for(const alpha of Object.keys(alphas))options.push({value:seed+'|'+alpha,text:seed+' · '+alpha});
+  }
+  const previous=$('partition').value;
+  setOptions($('partition'),options,options.some(o=>o.value===previous)?previous:options[0]?.value);
+  let clients,summary;
+  if(dataset==='run')clients=data?.distributions;
+  else if(dataset==='legacy')clients=data?.[$('partition').value];
+  else {const [seed,alpha]=$('partition').value.split('|');const partition=alpha==='iid'?data?.iid?.[seed]:data?.dirichlet?.[seed]?.[alpha];clients=partition?.clients;summary=partition?.summary;}
+  if(!clients||!Object.keys(clients).length){$('distribution').innerHTML=blank('No hay metadatos de preparación para esta selección.');$('distribution-note').textContent='';return;}
+  clients=Object.fromEntries(Object.entries(clients).map(([id,c])=>[id,c.counts?c:{counts:c,total:Object.values(c).reduce((a,b)=>a+b,0)}]));
+  const classes=[...new Set(Object.values(clients).flatMap(c=>Object.keys(c.counts||{})))].sort((a,b)=>Number(a)-Number(b));
+  const names=data.class_names||['T-shirt/top','Trouser','Pullover','Dress','Coat','Sandal','Shirt','Sneaker','Bag','Ankle boot'];
+  const maximum=Math.max(1,...Object.values(clients).flatMap(c=>Object.values(c.counts||{})));
+  $('distribution').innerHTML=`<table class="heat"><thead><tr><th>Cliente</th>${classes.map(c=>`<th>${escapeHTML(names[Number(c)]||c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${Object.entries(clients).map(([id,c])=>`<tr><td>${escapeHTML(id)}</td>${classes.map(k=>{const n=c.counts?.[k]||0;return `<td style="background:rgba(92,159,244,${(.04+n/maximum*.45).toFixed(3)})">${num(n)}</td>`;}).join('')}<td>${num(c.total??Object.values(c.counts||{}).reduce((a,b)=>a+b,0))}</td></tr>`).join('')}</tbody></table>`;
+  $('distribution-note').textContent=dataset==='run'?`Muestras reales asignadas por dashboard_experiment.py · Semilla ${data.seed} · ${state.run.id}`:summary?`Entropía normalizada media: ${fmt(summary.mean_entropy_norm,3)} · Divergencia JS media: ${fmt(summary.mean_js_divergence,3)}. Alpha pequeño suele producir más heterogeneidad; no se etiqueta automáticamente como non-IID en una ejecución.`:'Fuente: data/processed/distributions.json. Estas particiones originales no se deben atribuir a ejecuciones smoke o Dirichlet.';
+}
+
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.page;}));
+document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.goto;}));
+window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
+window.addEventListener('resize',()=>{
+  if(state.run)renderRun();
+  if(state.page==='compare' && state.compareData) {
+    const [ra,rb]=state.compareData;
+    chart('compare-chart',[{rows:ra.metrics,color:'#77acff',name:'A · '+ra.id},{rows:rb.metrics,color:'#48cfcc',name:'B · '+rb.id}],'test_acc',true);
+  }
+});
+document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{state.metric=b.dataset.metric;document.querySelectorAll('[data-metric]').forEach(x=>x.classList.toggle('active',x===b));renderRun();}));
+$('run-select').addEventListener('change',()=>{state.followLive=$('run-select').value==='__live__';state.id=state.followLive?null:$('run-select').value;requestRefresh();});
+$('refresh').addEventListener('click',requestRefresh);
+$('download').addEventListener('click',()=>{if(state.id)location.href='/api/download?id='+encodeURIComponent(state.id)+'&file=metrics.csv';});
+for(const id of ['compare-a','compare-b'])$(id).addEventListener('change',()=>renderComparison().catch(connectionError));
+for(const id of ['dataset','partition'])$(id).addEventListener('change',renderDistributions);
+let refreshing=false;
+async function requestRefresh(){if(refreshing)return;refreshing=true;try{await refresh();}finally{refreshing=false;}}
+async function poll(){await requestRefresh();setTimeout(poll,1500);}
+showPage(location.hash.slice(1));poll();

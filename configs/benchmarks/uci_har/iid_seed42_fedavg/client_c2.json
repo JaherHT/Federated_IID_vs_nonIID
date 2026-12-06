@@ -1,0 +1,19 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 5000,
+  "client_id": "c2",
+  "dataset": "uci_har",
+  "partition": "iid",
+  "architecture": "mlp_tabular",
+  "seed": 44,
+  "shard_file": "data/processed/uci_har/iid/seed_42/c2.npz",
+  "public_file": "data/processed/uci_har/public.npz",
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "connect_timeout_s": 10,
+  "retry_delay_s": 3,
+  "local_metrics": true,
+  "training_override": null
+}

@@ -1,0 +1,120 @@
+{
+  "dataset": "mnist",
+  "seed": 42,
+  "network": {
+    "host": "0.0.0.0",
+    "port": 5000
+  },
+  "strategy": "fedavg",
+  "rounds": 5,
+  "expected_clients": 4,
+  "expected_client_ids": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "min_clients": 4,
+  "start_timeout_s": 600,
+  "round_timeout_s": 120,
+  "training": {
+    "local_epochs": 1,
+    "kd_epochs": 1,
+    "temperature": 2.0,
+    "batch_size": 64,
+    "lr": 0.001,
+    "optimizer": "adam"
+  },
+  "model": {
+    "architecture": "cnn",
+    "distill_epochs": 1,
+    "distill_lr": 0.001
+  },
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "paths": {
+    "public_file": "data/processed/mnist/public.npz",
+    "test_file": "data/processed/mnist/test.npz",
+    "out_root": "runs/benchmarks/mnist/dirichlet_seed42_alpha0.5_fedavg"
+  },
+  "experiment": {
+    "dataset": "mnist",
+    "partition": "non-iid",
+    "alpha": 0.5,
+    "seed": 42,
+    "pool_sha256": "4171da88273dcf028bf058b1ae8a683973c9f652f5284876ffad308608dca6fc",
+    "public_sha256": "155584bc93436a821ad1ad4f5f8a407e443a010e5e9c385240d69400ebbb8a0c",
+    "distributions": {
+      "c1": {
+        "counts": {
+          "0": 155,
+          "1": 14,
+          "2": 365,
+          "3": 640,
+          "4": 435,
+          "5": 170,
+          "6": 4483,
+          "7": 2363,
+          "8": 304,
+          "9": 33
+        },
+        "total": 8962,
+        "entropy_norm": 0.6317130864206497,
+        "js_divergence": 0.29254037443999586
+      },
+      "c2": {
+        "counts": {
+          "0": 960,
+          "1": 3302,
+          "2": 4,
+          "3": 989,
+          "4": 265,
+          "5": 74,
+          "6": 6,
+          "7": 144,
+          "8": 37,
+          "9": 4087
+        },
+        "total": 9868,
+        "entropy_norm": 0.613561298701338,
+        "js_divergence": 0.3229445578911695
+      },
+      "c3": {
+        "counts": {
+          "0": 11,
+          "1": 90,
+          "2": 4147,
+          "3": 2106,
+          "4": 1212,
+          "5": 2437,
+          "6": 9,
+          "7": 367,
+          "8": 2768,
+          "9": 652
+        },
+        "total": 13799,
+        "entropy_norm": 0.7705540863820827,
+        "js_divergence": 0.22476301583620087
+      },
+      "c4": {
+        "counts": {
+          "0": 4597,
+          "1": 3136,
+          "2": 1242,
+          "3": 2196,
+          "4": 3730,
+          "5": 2540,
+          "6": 1220,
+          "7": 3191,
+          "8": 2542,
+          "9": 977
+        },
+        "total": 25371,
+        "entropy_norm": 0.9564491116113982,
+        "js_divergence": 0.036801635295777096
+      }
+    }
+  }
+}

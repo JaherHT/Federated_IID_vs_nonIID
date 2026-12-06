@@ -26,7 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from common import data as data_mod
 
-DATASETS = ("fashion_mnist", "kmnist", "uci_har")
+DATASETS = ("fashion_mnist", "kmnist", "uci_har", "mnist")
 SEEDS = (42, 123, 2026)
 ALPHAS = (10.0, 1.0, 0.5, 0.1)
 CLIENTS = ("c1", "c2", "c3", "c4")
@@ -58,9 +58,11 @@ def verify_dataset(ds: str, data_root: Path) -> None:
     assert 0.85 < std_val < 1.15, f"[{ds}] unexpected normalized train std {std_val:.4f}"
 
     dist = json.loads(paths["distributions"].read_text(encoding="utf-8"))
+    manifest=json.loads(paths["manifest"].read_text(encoding="utf-8"))
+    seeds=manifest["seeds"]
     js_by_alpha: dict[str, list[float]] = {data_mod.alpha_tag(a): [] for a in ALPHAS}
 
-    for seed in SEEDS:
+    for seed in seeds:
         for alpha in ALPHAS:
             a_tag = data_mod.alpha_tag(alpha)
             all_idx = []
@@ -74,7 +76,7 @@ def verify_dataset(ds: str, data_root: Path) -> None:
                     all_idx.append(idx)
 
                 # Spot-check loading via Shard on first seed
-                if seed == SEEDS[0] and cid == "c1":
+                if seed == seeds[0] and cid == "c1":
                     sh = data_mod.Shard(p)
                     assert tuple(sh[0][0].shape) == expected_shape
                     assert torch.isfinite(sh._X_t).all()
@@ -86,6 +88,9 @@ def verify_dataset(ds: str, data_root: Path) -> None:
             assert len(np.unique(merged)) == len(train_shard), (
                 f"[{ds}] seed={seed} alpha={a_tag}: duplicate indices found!"
             )
+            with np.load(paths["train"]) as private:
+                expected_idx=private["idx"] if "idx" in private else np.arange(len(train_shard))
+            assert np.array_equal(np.sort(merged),np.sort(expected_idx)), f"[{ds}] shard indices differ from the private training pool"
 
             summary = dist["dirichlet"][f"seed_{seed}"][f"alpha_{a_tag}"]["summary"]
             js_by_alpha[a_tag].append(float(summary["mean_js_divergence"]))

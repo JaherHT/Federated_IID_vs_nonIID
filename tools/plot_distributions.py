@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from itertools import cycle
 from pathlib import Path
 
 import matplotlib
@@ -27,7 +28,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from common.data import alpha_tag
 
-DATASETS = ("fashion_mnist", "kmnist", "uci_har")
+DATASETS = ("fashion_mnist", "kmnist", "uci_har", "mnist")
 ALPHAS = (10.0, 1.0, 0.5, 0.1)
 
 
@@ -99,7 +100,7 @@ def plot_heterogeneity_summary(all_dists: list[dict], out_path: Path) -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.4))
     markers = ["o", "s", "^"]
 
-    for dist, marker in zip(all_dists, markers):
+    for dist, marker in zip(all_dists, cycle(markers)):
         seeds = dist["seeds"]
         js_means, js_stds = [], []
         ent_means, ent_stds = [], []
@@ -129,7 +130,7 @@ def plot_heterogeneity_summary(all_dists: list[dict], out_path: Path) -> None:
     ax2.grid(True, linestyle="--", alpha=0.4)
     ax2.legend()
 
-    fig.suptitle("Resumen de heterogeneidad Dirichlet (media ± desv. est. en 3 semillas)", fontsize=12, fontweight="bold")
+    fig.suptitle("Heterogeneidad Dirichlet (media ± desv. est. en las semillas registradas)", fontsize=12, fontweight="bold")
     fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.94])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180)

@@ -121,6 +121,8 @@ class Connection:
     def __init__(self, sock: socket.socket, fernet: Fernet | None):
         self.sock = sock
         self.fernet = fernet
+        self.bytes_sent = 0
+        self.bytes_received = 0
 
     # -- framing helpers ----------------------------------------------------
     def _read_exact(self, n: int) -> bytes:
@@ -142,12 +144,14 @@ class Connection:
         if len(blob) > MAX_MESSAGE_BYTES:
             raise ProtocolError(f"message too large: {len(blob)} bytes")
         self.sock.sendall(struct.pack(">I", len(blob)) + blob)
+        self.bytes_sent += 4 + len(blob)
 
     def recv(self) -> dict:
         (size,) = struct.unpack(">I", self._read_exact(4))
         if size > MAX_MESSAGE_BYTES:
             raise ProtocolError(f"frame too large: {size} bytes")
         blob = self._read_exact(size)
+        self.bytes_received += 4 + size
         if self.fernet is not None:
             blob = self.fernet.decrypt(blob)
         return decode_message(blob)

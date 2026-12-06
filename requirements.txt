@@ -3,6 +3,7 @@ numpy>=1.26
 cryptography>=42.0
 torch>=2.2
 scikit-learn>=1.5
+psutil>=5.9
 matplotlib>=3.8
 
 # CPU-only install of torch (smaller download, no CUDA):

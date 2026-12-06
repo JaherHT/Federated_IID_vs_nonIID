@@ -41,22 +41,15 @@ from common import data as data_mod
 from common import privacy
 from common import protocol
 from common.model import build_model, param_count
+from common.monitoring import dataset_of, partition_of, local_client_monitor
+from common.aggregation import aggregate_payloads
+from common.resources import sample_resources
 
 log = logging.getLogger("client")
 
 
 def _f(value):
     return None if value is None else float(value)
-
-
-def partition_of(shard_file: str) -> str:
-    """IID/non-IID label carried by the shard path (data/processed/iid/...)."""
-    lowered = str(shard_file).replace("\\", "/").lower()
-    if "noniid" in lowered or "non-iid" in lowered or "non_iid" in lowered:
-        return "non-iid"
-    if "iid" in lowered:
-        return "iid"
-    return "unknown"
 
 
 class Client:
@@ -67,7 +60,6 @@ class Client:
         self.client_id = str(cfg["client_id"])
         self.arch = str(cfg.get("architecture", "cnn"))
         self.shard_file = str(cfg.get("shard_file", f"data/processed/iid/{self.client_id}.npz"))
-        self.partition = str(cfg.get("partition") or partition_of(self.shard_file))
         self.public_file = str(cfg.get("public_file", "data/processed/public.npz"))
         self.connect_timeout_s = float(cfg.get("connect_timeout_s", 10))
         self.retry_delay_s = float(cfg.get("retry_delay_s", 3))
@@ -84,10 +76,22 @@ class Client:
         # Load everything BEFORE connecting: the server only accepts clients
         # whose model and data are ready.
         shard = data_mod.Shard(self.shard_file)
+        self.data_meta = shard.meta
+        self.num_classes = shard.num_classes
         self.n_train = len(shard)
         self.shard_path = self.shard_file
+        self.partition = cfg.get("partition") or partition_of(self.shard_file)
+        self.dataset = dataset_of(self.shard_file, cfg.get("dataset"))
+        self.class_counts = shard.class_counts()
         self.public_X = data_mod.load_inputs(self.public_file)
-        self.model = build_model(self.arch)
+        if data_mod.load_meta(self.public_file)["name"] != self.data_meta["name"]:
+            raise ValueError("The public set and private shard must be from the same dataset")
+        if "seed" in cfg:
+            torch.manual_seed(int(cfg["seed"]))
+        self.model = build_model(self.arch, self.num_classes, self.data_meta["input_shape"])
+        self.monitor = local_client_monitor(self.client_id, phase="ready", server_host=self.host,
+                                           server_port=self.port, partition=self.partition, dataset=self.dataset,
+                                           architecture=self.arch, n_train=self.n_train, class_counts=self.class_counts)
 
         logger_root = logging.getLogger()
         logger_root.setLevel(logging.INFO)
@@ -99,8 +103,8 @@ class Client:
             handler.setFormatter(fmt)
         logger_root.handlers[:] = handlers
 
-        log.info("config: server=%s:%d arch=%s | shard=%s (%d samples, %s) | public=%s (%d samples) | %d params",
-                 self.host, self.port, self.arch, self.shard_file, self.n_train, self.partition,
+        log.info("config: server=%s:%d arch=%s | shard=%s (%d samples) | public=%s (%d samples) | %d params",
+                 self.host, self.port, self.arch, self.shard_file, self.n_train,
                  self.public_file, int(self.public_X.shape[0]), param_count(self.model))
 
     # -------------------------------------------------------------- training
@@ -177,16 +181,19 @@ class Client:
             chunks.append(probs.cpu().numpy().astype(np.float32))
         self.model.train()
         if not chunks:
-            return np.zeros((0, 10), dtype=np.float32)
+            return np.zeros((0, self.num_classes), dtype=np.float32)
         return np.concatenate(chunks, axis=0)
     # ----------------------------------------------------------------- round
     def handle_round(self, message: dict, conn: protocol.Connection) -> None:
+        self.monitor.update(phase="training", round=message.get("round"), aggregation_role="worker")
         if "weights" in message:
             self.handle_round_weights(message, conn)
         elif "targets" in message:
             self.handle_round_probs(message, conn)
         else:
             raise protocol.ProtocolError("ROUND carries neither weights nor targets")
+        if self.history:
+            self.monitor.update(phase="waiting_round", metrics=self.history[-1])
 
     def handle_round_weights(self, message: dict, conn: protocol.Connection) -> None:
         """FedAvg round: load the shared weights, train, send the delta."""
@@ -319,6 +326,46 @@ class Client:
                  aux.get("probs_norm", 0.0), clipped, train_seconds)
 
     # ---------------------------------------------------------------- outputs
+    def handle_aggregation(self, message, conn):
+        r = message.get("round")
+        token = message.get("token")
+        self.monitor.update(phase="aggregating", round=r, aggregation_method=message.get("method"))
+        response = {"type": "AGGREGATE_RESULT", "round": r, "token": token,
+                    "client_id": self.client_id, "method": message.get("method")}
+        try:
+            if message.get("dataset_id") != self.data_meta["name"] or not isinstance(token, str):
+                raise ValueError("Aggregation dataset/token mismatch")
+            updates = message.get("updates")
+            if not isinstance(updates, list) or not 1 <= len(updates) <= 256:
+                raise ValueError("Invalid aggregation update list")
+            if not self.history or self.history[-1]["round"] != r:
+                raise ValueError("Aggregation job is not for the client's trained round")
+            ids = [u["client_id"] for u in updates]
+            if len(set(ids)) != len(ids):
+                raise ValueError("Duplicate contributors")
+            strategy = message.get("strategy")
+            if strategy == "fedavg":
+                reference = self.model.state_dict()
+                for update in updates:
+                    delta = update.get("delta")
+                    if not isinstance(delta, dict) or set(delta) != set(reference) or any(tuple(delta[k].shape) != tuple(reference[k].shape) for k in reference):
+                        raise ValueError("Delta shapes do not match the shared model")
+            elif strategy == "logits":
+                if any(not isinstance(u.get("probs"), np.ndarray) or u["probs"].shape != (len(self.public_X), self.num_classes) for u in updates):
+                    raise ValueError("Probability shapes do not match the public set")
+            started = time.perf_counter()
+            result = aggregate_payloads(updates, strategy, message.get("method"), float(message.get("trim_ratio", .25)))
+            seconds = time.perf_counter()-started
+            response.update(ok=True, result=result, contributors=ids, total_samples=sum(u["n_train"] for u in updates),
+                            aggregation_seconds=seconds)
+            log.info("AGGREGATED round=%s method=%s participants=%s compute_s=%.6f", r, message.get("method"), ids, seconds)
+            self.monitor.update(phase="waiting_round", aggregation_role="aggregator", aggregation_seconds=seconds,
+                                aggregated_round=r, contributors=ids)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            response.update(ok=False, error=str(exc))
+            self.monitor.update(phase="waiting_round", aggregation_error=str(exc))
+        conn.send(response)
+
     def save_final(self, message: dict) -> None:
         """Write this client's copy of the run: final model/consensus + history."""
         try:
@@ -362,6 +409,7 @@ class Client:
 
     # ------------------------------------------------------------ connection
     def connected_loop(self) -> None:
+        self.monitor.update(phase="connecting")
         log.info("connecting to %s:%d ...", self.host, self.port)
         conn = protocol.connect(self.host, self.port, self.key, self.connect_timeout_s)
         try:
@@ -370,13 +418,20 @@ class Client:
                 "proto": protocol.PROTO_VERSION,
                 "client_id": self.client_id,
                 "n_train": int(self.n_train),
-                "partition": self.partition,
                 "ready": True,
                 "arch": self.arch,
+                "partition": self.partition,
+                "dataset": self.dataset,
+                "dataset_id": self.data_meta["name"], "num_classes": self.num_classes,
+                "can_aggregate": True,
             })
             welcome = conn.recv()
             if welcome.get("type") != "WELCOME":
                 raise protocol.ProtocolError(f"expected WELCOME, got {welcome.get('type')!r}")
+            if int(welcome.get("num_classes", self.num_classes)) != self.num_classes:
+                raise SystemExit("Server and client have different class counts")
+            if welcome.get("dataset_id", self.data_meta["name"]) != self.data_meta["name"]:
+                raise SystemExit("Server and client selected different datasets")
             expected_public = int(welcome.get("public_size", -1))
             if expected_public >= 0 and expected_public != int(self.public_X.shape[0]):
                 raise SystemExit(
@@ -392,12 +447,22 @@ class Client:
             log.info("connected: strategy=%s | %s rounds planned, public set %d samples, %d classes",
                      strategy, welcome.get("total_rounds"), expected_public,
                      int(welcome.get("num_classes", 10)))
+            self.monitor.update(phase="waiting_round", strategy=strategy,
+                                total_rounds=welcome.get("total_rounds"), reason=None)
             while True:
                 message = conn.recv()
                 mtype = message.get("type")
                 if mtype == "ROUND":
                     self.handle_round(message, conn)
+                elif mtype == "RESOURCE_PROBE":
+                    resources = sample_resources()
+                    self.monitor.update(resources=resources)
+                    conn.send({"type": "RESOURCE_REPORT", "round": message.get("round"), "token": message.get("token"),
+                               "client_id": self.client_id, "resources": resources})
+                elif mtype == "AGGREGATE":
+                    self.handle_aggregation(message, conn)
                 elif mtype == "FINISHED":
+                    self.monitor.update(phase="saving")
                     self.save_final(message)
                     log.info("run finished; exiting")
                     return
@@ -407,19 +472,26 @@ class Client:
             conn.close()
 
     def run(self) -> None:
-        while True:
-            try:
-                self.connected_loop()
-                return  # FINISHED received; clean exit
-            except KeyboardInterrupt:
-                log.info("interrupted; exiting")
-                return
-            except SystemExit:
-                raise
-            except Exception as exc:
-                log.warning("connection problem (%s: %s); reconnecting in %.0f s",
-                            type(exc).__name__, exc, self.retry_delay_s)
-                time.sleep(self.retry_delay_s)
+        self.monitor.start()
+        reason = "completed"
+        try:
+            while True:
+                try:
+                    self.connected_loop()
+                    return
+                except Exception as exc:
+                    self.monitor.update(phase="retrying", reason=str(exc))
+                    log.warning("connection problem (%s: %s); reconnecting in %.0f s",
+                                type(exc).__name__, exc, self.retry_delay_s)
+                    time.sleep(self.retry_delay_s)
+        except KeyboardInterrupt:
+            reason = "interrupted"
+            log.info("interrupted; exiting")
+        except BaseException:
+            reason = "error"
+            raise
+        finally:
+            self.monitor.close(reason)
 
 
 def main(argv=None) -> None:
@@ -432,6 +504,7 @@ def main(argv=None) -> None:
     parser.add_argument("--architecture", default=None)
     args = parser.parse_args(argv)
 
+    # Windows editors commonly save JSON with a UTF-8 BOM; accept both forms.
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
     if args.server_host is not None:
         cfg["server_host"] = args.server_host

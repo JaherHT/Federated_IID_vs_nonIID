@@ -1,0 +1,19 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 5000,
+  "client_id": "c2",
+  "dataset": "kmnist",
+  "partition": "non-iid",
+  "architecture": "cnn",
+  "seed": 44,
+  "shard_file": "data/processed/kmnist/dirichlet/seed_42/alpha_0.5/c2.npz",
+  "public_file": "data/processed/kmnist/public.npz",
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "connect_timeout_s": 10,
+  "retry_delay_s": 3,
+  "local_metrics": true,
+  "training_override": null
+}

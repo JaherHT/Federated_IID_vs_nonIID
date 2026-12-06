@@ -5,7 +5,7 @@ The reference implementation lives in `common/protocol.py`; this document is
 the contract. A client may be re-implemented, but it must match this spec
 byte for byte.
 
-**Timing:** the server opens a start window (`start_timeout_s`; 600 s in the
+**Timing:** the server opens a start window (`start_timeout_s`; 30 s in the
 shipped config) for the expected ids, then starts with whatever is connected
 (at least `min_clients`); with nobody connected it re-checks every 30 s. Each
 round stays open for at most `round_timeout_s` (90 s): missing or late updates
@@ -68,7 +68,6 @@ connection (see "What the server accepts").
 | n_train   | int  | local training samples, 1..10,000,000 (aggregation weight)  |
 | ready     | bool | must be true: model and data loaded before connecting       |
 | arch      | str  | short architecture name, 1..64 chars, e.g. "cnn"            |
-| partition | str  | optional, <=32 chars: "iid" / "non-iid" / "unknown"; only labels the run (figure title, run_config, summary), never affects aggregation |
 
 In FedAvg mode the server compares `arch` with its shared model and logs a
 warning on mismatch; the client refuses to join when WELCOME announces a

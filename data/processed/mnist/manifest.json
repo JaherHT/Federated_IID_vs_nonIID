@@ -1,0 +1,41 @@
+{
+  "dataset": "mnist",
+  "seeds": [
+    42
+  ],
+  "alphas": [
+    10.0,
+    1.0,
+    0.5,
+    0.1
+  ],
+  "public_seed": 2026,
+  "train": 58000,
+  "public": 2000,
+  "test": 10000,
+  "files": {
+    "dirichlet/seed_42/alpha_0.1/c1.npz": "cf975a90fa5fe36322abd50340f20755f055e4790d2f10f95eda33ce9805d00a",
+    "dirichlet/seed_42/alpha_0.1/c2.npz": "bc1ecee277d223ac032b500952f8f18ed489664fcd32aa62d519e6ee405f1fdc",
+    "dirichlet/seed_42/alpha_0.1/c3.npz": "51517b8844d69fe91563cbbed6f860d688e9e26ea1e4da190e3fa5a07fb51087",
+    "dirichlet/seed_42/alpha_0.1/c4.npz": "8992b285162eb9b39e36732e0e4ff2a40cdc9e3804e947de79a8e17dbdd04301",
+    "dirichlet/seed_42/alpha_0.5/c1.npz": "5c295a2736a4500b6c53210acf092b4a6768b6bd8b080eaf485b08fce22db073",
+    "dirichlet/seed_42/alpha_0.5/c2.npz": "f4d50c952ab38fb5f1f5fb6db573fa94b09516530a89d83c31f88ac953c284f8",
+    "dirichlet/seed_42/alpha_0.5/c3.npz": "26e95269ede721af2f5aae7925b88ee8fa1ea0aa8036c46705713ebd8ff6ba62",
+    "dirichlet/seed_42/alpha_0.5/c4.npz": "5c2f71f6bdd243a5c203e5e26939ad05cfa7b770fd139a42ea2c07a1d882a3d1",
+    "dirichlet/seed_42/alpha_1/c1.npz": "c585cf78ba43a5dc4ef56ee8d5c69eae0c5bc441545e280315891272abdd5fab",
+    "dirichlet/seed_42/alpha_1/c2.npz": "a88fb101fb51542ca58f8555993be7d26a5a6f7f23974c84867d905074864b7f",
+    "dirichlet/seed_42/alpha_1/c3.npz": "31f6767993d00d0d35261be6e5bd0e2b1641815bd97b3c1104d36a23f40fd008",
+    "dirichlet/seed_42/alpha_1/c4.npz": "f590d3411bf745acfa97692f13fda6271f9eb7f5d3496a981d091bd4d7b04e68",
+    "dirichlet/seed_42/alpha_10/c1.npz": "1c1095f6c0086e1226f4dc5fcb2f7a4529bef27724e70ec5512da31b3a80a1bc",
+    "dirichlet/seed_42/alpha_10/c2.npz": "ce06ef085aa4ce885ae79408512cbb4d38cde63328659f70cfed8041b909f6c6",
+    "dirichlet/seed_42/alpha_10/c3.npz": "5fb06ffe1e11397cdad11773f555795571ed7f483d5375aaa0c9ffd9b8e57280",
+    "dirichlet/seed_42/alpha_10/c4.npz": "84788d2582c62abfce8a4c736a50ce1eb3e6c025bcd441ddf130978778e649c9",
+    "iid/seed_42/c1.npz": "a708ed4bcee6fbdf27bb581119b241ce3fe544a9b596a66b9dcc25e5ec182a32",
+    "iid/seed_42/c2.npz": "4f963efd548f520687ef130ab96cdbe6902815a0564cd1fe66a695c48f4158fd",
+    "iid/seed_42/c3.npz": "72ac9830b6ba4dc2f96f77e2909e1e3f8719e0631285691e9e7320434ecaf79f",
+    "iid/seed_42/c4.npz": "c1e064e0a227dbc7583bd0bf375983abd777a2cd28e69d9fc5058b48f0e91539",
+    "public.npz": "155584bc93436a821ad1ad4f5f8a407e443a010e5e9c385240d69400ebbb8a0c",
+    "test.npz": "8ae7898bf4afe48201e27a42d4060bc7ee04570edaf8e53f5bb778049392c62e",
+    "train.npz": "4171da88273dcf028bf058b1ae8a683973c9f652f5284876ffad308608dca6fc"
+  }
+}

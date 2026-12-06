@@ -1,0 +1,19 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 5000,
+  "client_id": "c3",
+  "dataset": "fashion_mnist",
+  "partition": "non-iid",
+  "architecture": "cnn",
+  "seed": 45,
+  "shard_file": "data/processed/fashion_mnist/dirichlet/seed_42/alpha_0.5/c3.npz",
+  "public_file": "data/processed/fashion_mnist/public.npz",
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "connect_timeout_s": 10,
+  "retry_delay_s": 3,
+  "local_metrics": true,
+  "training_override": null
+}

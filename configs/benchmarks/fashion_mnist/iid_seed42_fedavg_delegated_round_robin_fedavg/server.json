@@ -1,0 +1,127 @@
+{
+  "dataset": "fashion_mnist",
+  "seed": 42,
+  "network": {
+    "host": "0.0.0.0",
+    "port": 5000
+  },
+  "strategy": "fedavg",
+  "architecture": "delegated",
+  "aggregation": {
+    "method": "fedavg",
+    "policy": "round_robin",
+    "trim_ratio": 0.25,
+    "timeout_s": 15
+  },
+  "rounds": 8,
+  "expected_clients": 4,
+  "expected_client_ids": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "min_clients": 4,
+  "start_timeout_s": 600,
+  "round_timeout_s": 120,
+  "training": {
+    "local_epochs": 1,
+    "kd_epochs": 1,
+    "temperature": 2.0,
+    "batch_size": 64,
+    "lr": 0.001,
+    "optimizer": "adam"
+  },
+  "model": {
+    "architecture": "cnn",
+    "distill_epochs": 1,
+    "distill_lr": 0.001
+  },
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "paths": {
+    "public_file": "data/processed/fashion_mnist/public.npz",
+    "test_file": "data/processed/fashion_mnist/test.npz",
+    "out_root": "runs/benchmarks/fashion_mnist/iid_seed42_fedavg_delegated_round_robin_fedavg"
+  },
+  "experiment": {
+    "dataset": "fashion_mnist",
+    "partition": "iid",
+    "alpha": null,
+    "seed": 42,
+    "pool_sha256": "87aee555a3be3708f5f65cae81c6eb2b6061350b60aba0a1cd5075dd0f38ba31",
+    "public_sha256": "beb06467d8a0f0f621ac01a394407f0fe67a37194880672fc12c2c94bddbfe2d",
+    "distributions": {
+      "c1": {
+        "counts": {
+          "0": 1396,
+          "1": 1472,
+          "2": 1482,
+          "3": 1464,
+          "4": 1475,
+          "5": 1402,
+          "6": 1398,
+          "7": 1501,
+          "8": 1477,
+          "9": 1433
+        },
+        "total": 14500,
+        "entropy_norm": 0.9998562307488682,
+        "js_divergence": 0.00011961000923034959
+      },
+      "c2": {
+        "counts": {
+          "0": 1439,
+          "1": 1491,
+          "2": 1431,
+          "3": 1490,
+          "4": 1475,
+          "5": 1465,
+          "6": 1418,
+          "7": 1446,
+          "8": 1424,
+          "9": 1421
+        },
+        "total": 14500,
+        "entropy_norm": 0.9999261049038972,
+        "js_divergence": 6.13047233008684e-05
+      },
+      "c3": {
+        "counts": {
+          "0": 1494,
+          "1": 1430,
+          "2": 1416,
+          "3": 1412,
+          "4": 1427,
+          "5": 1447,
+          "6": 1496,
+          "7": 1477,
+          "8": 1442,
+          "9": 1459
+        },
+        "total": 14500,
+        "entropy_norm": 0.999912782185016,
+        "js_divergence": 7.235240065826197e-05
+      },
+      "c4": {
+        "counts": {
+          "0": 1471,
+          "1": 1407,
+          "2": 1471,
+          "3": 1434,
+          "4": 1423,
+          "5": 1486,
+          "6": 1488,
+          "7": 1376,
+          "8": 1457,
+          "9": 1487
+        },
+        "total": 14500,
+        "entropy_norm": 0.9998612857731348,
+        "js_divergence": 0.00011555334451892533
+      }
+    }
+  }
+}

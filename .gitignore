@@ -24,3 +24,21 @@ data/processed/**/*.npz
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.monitor/
+
+# Local source datasets and imported copies (keep them on disk, out of Git).
+/fashion-mnist_*.csv
+/*-idx*-ubyte
+/*-idx*-ubyte.gz
+/Federated_IID_vs_nonIID-master/
+
+# Personal analysis exports and generated reports from the imported workspace.
+/analisis_local.ipynb
+/ej.ipynb
+/ejemplo_c4.png
+/reporte_aprendizaje_federado.*
+/slides.pdf
+/slides.tex
+/salidas/
+/START_HERE.txt
+/Test-NetConnection

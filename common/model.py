@@ -78,7 +78,14 @@ def cnn_wide(num_classes: int = 10) -> nn.Module:
 MODELS = {"cnn": cnn, "mlp": mlp, "cnn_deep": cnn_deep, "cnn_wide": cnn_wide}
 
 
-def build_model(name: str = "cnn", num_classes: int = 10) -> nn.Module:
+def build_model(name: str = "cnn", num_classes: int = 10, input_shape=None) -> nn.Module:
+    if input_shape is not None and len(input_shape) == 1:
+        if name not in {"mlp", "mlp_tabular"}:
+            raise ValueError("Tabular inputs require architecture 'mlp_tabular' or 'mlp'")
+        return nn.Sequential(nn.Linear(int(input_shape[0]), 128), nn.ReLU(),
+                             nn.Linear(128, 64), nn.ReLU(), nn.Linear(64, num_classes))
+    if input_shape is not None and list(input_shape) != [1, 28, 28]:
+        raise ValueError("Image models currently require [1,28,28] inputs")
     if name not in MODELS:
         raise ValueError(f"unknown architecture {name!r}; available: {sorted(MODELS)}")
     return MODELS[name](num_classes)

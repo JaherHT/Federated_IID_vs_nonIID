@@ -1,0 +1,40 @@
+{
+  "datasets": [
+    {
+      "dataset": "fashion_mnist",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "classes": 10,
+      "modality": "image",
+      "path": "data/processed/fashion_mnist"
+    },
+    {
+      "dataset": "kmnist",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "classes": 10,
+      "modality": "image",
+      "path": "data/processed/kmnist"
+    },
+    {
+      "dataset": "uci_har",
+      "train": 7112,
+      "public": 240,
+      "test": 2947,
+      "classes": 6,
+      "modality": "tabular",
+      "path": "data/processed/uci_har"
+    },
+    {
+      "dataset": "mnist",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "classes": 10,
+      "modality": "image",
+      "path": "data/processed/mnist"
+    }
+  ]
+}

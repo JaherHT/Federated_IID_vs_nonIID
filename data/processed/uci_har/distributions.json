@@ -1,7 +1,6 @@
 {
   "dataset": "uci_har",
   "display_name": "UCI HAR",
-  "num_classes": 6,
   "class_names": [
     "WALKING",
     "WALKING_UPSTAIRS",
@@ -10,843 +9,336 @@
     "STANDING",
     "LAYING"
   ],
+  "num_classes": 6,
+  "dirichlet": {
+    "seed_42": {
+      "alpha_10": {
+        "clients": {
+          "c1": {
+            "counts": {
+              "0": 406,
+              "1": 320,
+              "2": 184,
+              "3": 284,
+              "4": 353,
+              "5": 260
+            },
+            "total": 1807,
+            "entropy_norm": 0.9841891653201312,
+            "js_divergence": 0.008662061317825414
+          },
+          "c2": {
+            "counts": {
+              "0": 335,
+              "1": 247,
+              "2": 199,
+              "3": 348,
+              "4": 365,
+              "5": 351
+            },
+            "total": 1845,
+            "entropy_norm": 0.9878852989596532,
+            "js_divergence": 0.0016244480891105819
+          },
+          "c3": {
+            "counts": {
+              "0": 229,
+              "1": 273,
+              "2": 338,
+              "3": 394,
+              "4": 381,
+              "5": 343
+            },
+            "total": 1958,
+            "entropy_norm": 0.9907698192985552,
+            "js_divergence": 0.006050336420619912
+          },
+          "c4": {
+            "counts": {
+              "0": 216,
+              "1": 193,
+              "2": 225,
+              "3": 220,
+              "4": 235,
+              "5": 413
+            },
+            "total": 1502,
+            "entropy_norm": 0.9786599551674586,
+            "js_divergence": 0.008599837723147746
+          }
+        },
+        "summary": {
+          "alpha": 10.0,
+          "seed": 42,
+          "mean_entropy_norm": 0.9853760596864496,
+          "mean_js_divergence": 0.0062341708876759135
+        }
+      },
+      "alpha_1": {
+        "clients": {
+          "c1": {
+            "counts": {
+              "0": 330,
+              "1": 411,
+              "2": 77,
+              "3": 87,
+              "4": 87,
+              "5": 272
+            },
+            "total": 1264,
+            "entropy_norm": 0.884796377259274,
+            "js_divergence": 0.08130090958286532
+          },
+          "c2": {
+            "counts": {
+              "0": 299,
+              "1": 161,
+              "2": 340,
+              "3": 269,
+              "4": 386,
+              "5": 126
+            },
+            "total": 1581,
+            "entropy_norm": 0.9628971259336602,
+            "js_divergence": 0.030329110345983203
+          },
+          "c3": {
+            "counts": {
+              "0": 546,
+              "1": 122,
+              "2": 327,
+              "3": 757,
+              "4": 844,
+              "5": 769
+            },
+            "total": 3365,
+            "entropy_norm": 0.927415738931509,
+            "js_divergence": 0.03399607869533335
+          },
+          "c4": {
+            "counts": {
+              "0": 11,
+              "1": 339,
+              "2": 202,
+              "3": 133,
+              "4": 17,
+              "5": 200
+            },
+            "total": 902,
+            "entropy_norm": 0.8079961849746192,
+            "js_divergence": 0.16324850831219348
+          }
+        },
+        "summary": {
+          "alpha": 1.0,
+          "seed": 42,
+          "mean_entropy_norm": 0.8957763567747655,
+          "mean_js_divergence": 0.07721865173409384
+        }
+      },
+      "alpha_0.5": {
+        "clients": {
+          "c1": {
+            "counts": {
+              "0": 16,
+              "1": 476,
+              "2": 101,
+              "3": 325,
+              "4": 570,
+              "5": 320
+            },
+            "total": 1808,
+            "entropy_norm": 0.8557217188970276,
+            "js_divergence": 0.0987655808800409
+          },
+          "c2": {
+            "counts": {
+              "0": 408,
+              "1": 22,
+              "2": 166,
+              "3": 453,
+              "4": 708,
+              "5": 1026
+            },
+            "total": 2783,
+            "entropy_norm": 0.8369000204182593,
+            "js_divergence": 0.08911625183616004
+          },
+          "c3": {
+            "counts": {
+              "0": 133,
+              "1": 384,
+              "2": 170,
+              "3": 444,
+              "4": 9,
+              "5": 20
+            },
+            "total": 1160,
+            "entropy_norm": 0.7651786414113104,
+            "js_divergence": 0.19499559527733468
+          },
+          "c4": {
+            "counts": {
+              "0": 629,
+              "1": 151,
+              "2": 509,
+              "3": 24,
+              "4": 47,
+              "5": 1
+            },
+            "total": 1361,
+            "entropy_norm": 0.6480922863087233,
+            "js_divergence": 0.2854358197844794
+          }
+        },
+        "summary": {
+          "alpha": 0.5,
+          "seed": 42,
+          "mean_entropy_norm": 0.7764731667588303,
+          "mean_js_divergence": 0.16707831194450376
+        }
+      },
+      "alpha_0.1": {
+        "clients": {
+          "c1": {
+            "counts": {
+              "0": 257,
+              "1": 522,
+              "2": 388,
+              "3": 0,
+              "4": 768,
+              "5": 0
+            },
+            "total": 1935,
+            "entropy_norm": 0.731427344648415,
+            "js_divergence": 0.2313903751110646
+          },
+          "c2": {
+            "counts": {
+              "0": 0,
+              "1": 510,
+              "2": 224,
+              "3": 0,
+              "4": 426,
+              "5": 91
+            },
+            "total": 1251,
+            "entropy_norm": 0.6871842038561771,
+            "js_divergence": 0.25657798130440623
+          },
+          "c3": {
+            "counts": {
+              "0": 451,
+              "1": 0,
+              "2": 144,
+              "3": 1245,
+              "4": 125,
+              "5": 1275
+            },
+            "total": 3240,
+            "entropy_norm": 0.7104536701324788,
+            "js_divergence": 0.1830968682319034
+          },
+          "c4": {
+            "counts": {
+              "0": 478,
+              "1": 1,
+              "2": 190,
+              "3": 1,
+              "4": 15,
+              "5": 1
+            },
+            "total": 686,
+            "entropy_norm": 0.4015409039050413,
+            "js_divergence": 0.439231209975874
+          }
+        },
+        "summary": {
+          "alpha": 0.1,
+          "seed": 42,
+          "mean_entropy_norm": 0.632651530635528,
+          "mean_js_divergence": 0.27757410865581206
+        }
+      }
+    }
+  },
+  "iid": {
+    "seed_42": {
+      "clients": {
+        "c1": {
+          "counts": {
+            "0": 266,
+            "1": 252,
+            "2": 223,
+            "3": 296,
+            "4": 358,
+            "5": 383
+          },
+          "total": 1778,
+          "entropy_norm": 0.9897544241557416,
+          "js_divergence": 0.001164507737033341
+        },
+        "c2": {
+          "counts": {
+            "0": 319,
+            "1": 261,
+            "2": 265,
+            "3": 296,
+            "4": 315,
+            "5": 322
+          },
+          "total": 1778,
+          "entropy_norm": 0.997985925694028,
+          "js_divergence": 0.0008050975353866823
+        },
+        "c3": {
+          "counts": {
+            "0": 298,
+            "1": 271,
+            "2": 218,
+            "3": 338,
+            "4": 332,
+            "5": 321
+          },
+          "total": 1778,
+          "entropy_norm": 0.994225949896308,
+          "js_divergence": 0.0005677605945460743
+        },
+        "c4": {
+          "counts": {
+            "0": 303,
+            "1": 249,
+            "2": 240,
+            "3": 316,
+            "4": 329,
+            "5": 341
+          },
+          "total": 1778,
+          "entropy_norm": 0.9951693040304022,
+          "js_divergence": 6.664454684620092e-05
+        }
+      },
+      "summary": {
+        "alpha": null,
+        "seed": 42,
+        "mean_entropy_norm": 0.99428390094412,
+        "mean_js_divergence": 0.0006510026034530746
+      }
+    }
+  },
+  "seeds": [
+    42
+  ],
+  "alphas": [
+    10.0,
+    1.0,
+    0.5,
+    0.1
+  ],
   "clients": [
     "c1",
     "c2",
     "c3",
     "c4"
-  ],
-  "seeds": [
-    42,
-    123,
-    2026
-  ],
-  "alphas": [
-    "10",
-    "1",
-    "0.5",
-    "0.1"
-  ],
-  "train": {
-    "counts": {
-      "0": 1226,
-      "1": 1073,
-      "2": 986,
-      "3": 1286,
-      "4": 1374,
-      "5": 1407
-    },
-    "total": 7352
-  },
-  "test": {
-    "counts": {
-      "0": 496,
-      "1": 471,
-      "2": 420,
-      "3": 491,
-      "4": 532,
-      "5": 537
-    },
-    "total": 2947
-  },
-  "dirichlet": {
-    "seed_42": {
-      "alpha_10": {
-        "summary": {
-          "alpha": 10.0,
-          "seed": 42,
-          "attempts": 1,
-          "mean_entropy_norm": 0.9776,
-          "mean_js_divergence": 0.0117,
-          "min_samples": 1543,
-          "max_samples": 2151,
-          "std_samples": 238.64
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 282,
-              "1": 212,
-              "2": 229,
-              "3": 498,
-              "4": 496,
-              "5": 258
-            },
-            "total": 1975,
-            "entropy_norm": 0.9642,
-            "js_divergence": 0.0159
-          },
-          "c2": {
-            "counts": {
-              "0": 255,
-              "1": 264,
-              "2": 298,
-              "3": 172,
-              "4": 355,
-              "5": 339
-            },
-            "total": 1683,
-            "entropy_norm": 0.9863,
-            "js_divergence": 0.0101
-          },
-          "c3": {
-            "counts": {
-              "0": 386,
-              "1": 460,
-              "2": 237,
-              "3": 358,
-              "4": 232,
-              "5": 478
-            },
-            "total": 2151,
-            "entropy_norm": 0.9789,
-            "js_divergence": 0.0143
-          },
-          "c4": {
-            "counts": {
-              "0": 303,
-              "1": 137,
-              "2": 222,
-              "3": 258,
-              "4": 291,
-              "5": 332
-            },
-            "total": 1543,
-            "entropy_norm": 0.9811,
-            "js_divergence": 0.0066
-          }
-        }
-      },
-      "alpha_1": {
-        "summary": {
-          "alpha": 1.0,
-          "seed": 42,
-          "attempts": 1,
-          "mean_entropy_norm": 0.8753,
-          "mean_js_divergence": 0.0856,
-          "min_samples": 704,
-          "max_samples": 2449,
-          "std_samples": 676.31
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 0,
-              "1": 14,
-              "2": 351,
-              "3": 101,
-              "4": 114,
-              "5": 124
-            },
-            "total": 704,
-            "entropy_norm": 0.7279,
-            "js_divergence": 0.205
-          },
-          "c2": {
-            "counts": {
-              "0": 702,
-              "1": 291,
-              "2": 298,
-              "3": 645,
-              "4": 105,
-              "5": 188
-            },
-            "total": 2229,
-            "entropy_norm": 0.8986,
-            "js_divergence": 0.0749
-          },
-          "c3": {
-            "counts": {
-              "0": 274,
-              "1": 286,
-              "2": 106,
-              "3": 355,
-              "4": 786,
-              "5": 642
-            },
-            "total": 2449,
-            "entropy_norm": 0.9083,
-            "js_divergence": 0.0406
-          },
-          "c4": {
-            "counts": {
-              "0": 250,
-              "1": 482,
-              "2": 231,
-              "3": 185,
-              "4": 369,
-              "5": 453
-            },
-            "total": 1970,
-            "entropy_norm": 0.9664,
-            "js_divergence": 0.0217
-          }
-        }
-      },
-      "alpha_0.5": {
-        "summary": {
-          "alpha": 0.5,
-          "seed": 42,
-          "attempts": 1,
-          "mean_entropy_norm": 0.8194,
-          "mean_js_divergence": 0.1216,
-          "min_samples": 1095,
-          "max_samples": 2890,
-          "std_samples": 655.12
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 390,
-              "1": 402,
-              "2": 20,
-              "3": 23,
-              "4": 781,
-              "5": 139
-            },
-            "total": 1755,
-            "entropy_norm": 0.7483,
-            "js_divergence": 0.1697
-          },
-          "c2": {
-            "counts": {
-              "0": 579,
-              "1": 133,
-              "2": 328,
-              "3": 62,
-              "4": 244,
-              "5": 266
-            },
-            "total": 1612,
-            "entropy_norm": 0.8963,
-            "js_divergence": 0.0737
-          },
-          "c3": {
-            "counts": {
-              "0": 64,
-              "1": 457,
-              "2": 102,
-              "3": 24,
-              "4": 101,
-              "5": 347
-            },
-            "total": 1095,
-            "entropy_norm": 0.7922,
-            "js_divergence": 0.1434
-          },
-          "c4": {
-            "counts": {
-              "0": 193,
-              "1": 81,
-              "2": 536,
-              "3": 1177,
-              "4": 248,
-              "5": 655
-            },
-            "total": 2890,
-            "entropy_norm": 0.8407,
-            "js_divergence": 0.0998
-          }
-        }
-      },
-      "alpha_0.1": {
-        "summary": {
-          "alpha": 0.1,
-          "seed": 42,
-          "attempts": 1,
-          "mean_entropy_norm": 0.5294,
-          "mean_js_divergence": 0.3289,
-          "min_samples": 208,
-          "max_samples": 4248,
-          "std_samples": 1561.41
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 42,
-              "1": 21,
-              "2": 0,
-              "3": 0,
-              "4": 145,
-              "5": 0
-            },
-            "total": 208,
-            "entropy_norm": 0.4499,
-            "js_divergence": 0.3675
-          },
-          "c2": {
-            "counts": {
-              "0": 517,
-              "1": 0,
-              "2": 866,
-              "3": 232,
-              "4": 1227,
-              "5": 1406
-            },
-            "total": 4248,
-            "entropy_norm": 0.8171,
-            "js_divergence": 0.1262
-          },
-          "c3": {
-            "counts": {
-              "0": 590,
-              "1": 0,
-              "2": 0,
-              "3": 156,
-              "4": 1,
-              "5": 0
-            },
-            "total": 747,
-            "entropy_norm": 0.2915,
-            "js_divergence": 0.4842
-          },
-          "c4": {
-            "counts": {
-              "0": 77,
-              "1": 1052,
-              "2": 120,
-              "3": 898,
-              "4": 1,
-              "5": 1
-            },
-            "total": 2149,
-            "entropy_norm": 0.5591,
-            "js_divergence": 0.3377
-          }
-        }
-      }
-    },
-    "seed_123": {
-      "alpha_10": {
-        "summary": {
-          "alpha": 10.0,
-          "seed": 123,
-          "attempts": 1,
-          "mean_entropy_norm": 0.982,
-          "mean_js_divergence": 0.0086,
-          "min_samples": 1786,
-          "max_samples": 1864,
-          "std_samples": 31.14
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 276,
-              "1": 274,
-              "2": 247,
-              "3": 253,
-              "4": 440,
-              "5": 374
-            },
-            "total": 1864,
-            "entropy_norm": 0.986,
-            "js_divergence": 0.0043
-          },
-          "c2": {
-            "counts": {
-              "0": 331,
-              "1": 283,
-              "2": 246,
-              "3": 242,
-              "4": 283,
-              "5": 457
-            },
-            "total": 1842,
-            "entropy_norm": 0.9853,
-            "js_divergence": 0.0063
-          },
-          "c3": {
-            "counts": {
-              "0": 248,
-              "1": 285,
-              "2": 177,
-              "3": 550,
-              "4": 320,
-              "5": 280
-            },
-            "total": 1860,
-            "entropy_norm": 0.9644,
-            "js_divergence": 0.0171
-          },
-          "c4": {
-            "counts": {
-              "0": 371,
-              "1": 231,
-              "2": 316,
-              "3": 241,
-              "4": 331,
-              "5": 296
-            },
-            "total": 1786,
-            "entropy_norm": 0.9923,
-            "js_divergence": 0.0066
-          }
-        }
-      },
-      "alpha_1": {
-        "summary": {
-          "alpha": 1.0,
-          "seed": 123,
-          "attempts": 1,
-          "mean_entropy_norm": 0.8386,
-          "mean_js_divergence": 0.1069,
-          "min_samples": 498,
-          "max_samples": 2897,
-          "std_samples": 873.51
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 31,
-              "1": 15,
-              "2": 69,
-              "3": 114,
-              "4": 49,
-              "5": 220
-            },
-            "total": 498,
-            "entropy_norm": 0.8253,
-            "js_divergence": 0.0972
-          },
-          "c2": {
-            "counts": {
-              "0": 438,
-              "1": 127,
-              "2": 406,
-              "3": 345,
-              "4": 392,
-              "5": 52
-            },
-            "total": 1760,
-            "entropy_norm": 0.9109,
-            "js_divergence": 0.0737
-          },
-          "c3": {
-            "counts": {
-              "0": 636,
-              "1": 746,
-              "2": 56,
-              "3": 646,
-              "4": 794,
-              "5": 19
-            },
-            "total": 2897,
-            "entropy_norm": 0.8265,
-            "js_divergence": 0.135
-          },
-          "c4": {
-            "counts": {
-              "0": 121,
-              "1": 185,
-              "2": 455,
-              "3": 181,
-              "4": 139,
-              "5": 1116
-            },
-            "total": 2197,
-            "entropy_norm": 0.7917,
-            "js_divergence": 0.1219
-          }
-        }
-      },
-      "alpha_0.5": {
-        "summary": {
-          "alpha": 0.5,
-          "seed": 123,
-          "attempts": 1,
-          "mean_entropy_norm": 0.7154,
-          "mean_js_divergence": 0.2127,
-          "min_samples": 1395,
-          "max_samples": 2409,
-          "std_samples": 373.93
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 461,
-              "1": 0,
-              "2": 0,
-              "3": 1,
-              "4": 592,
-              "5": 600
-            },
-            "total": 1654,
-            "entropy_norm": 0.6118,
-            "js_divergence": 0.2743
-          },
-          "c2": {
-            "counts": {
-              "0": 226,
-              "1": 1,
-              "2": 0,
-              "3": 516,
-              "4": 601,
-              "5": 550
-            },
-            "total": 1894,
-            "entropy_norm": 0.7452,
-            "js_divergence": 0.1681
-          },
-          "c3": {
-            "counts": {
-              "0": 535,
-              "1": 67,
-              "2": 302,
-              "3": 464,
-              "4": 27,
-              "5": 0
-            },
-            "total": 1395,
-            "entropy_norm": 0.7184,
-            "js_divergence": 0.2278
-          },
-          "c4": {
-            "counts": {
-              "0": 4,
-              "1": 1005,
-              "2": 684,
-              "3": 305,
-              "4": 154,
-              "5": 257
-            },
-            "total": 2409,
-            "entropy_norm": 0.7864,
-            "js_divergence": 0.1807
-          }
-        }
-      },
-      "alpha_0.1": {
-        "summary": {
-          "alpha": 0.1,
-          "seed": 123,
-          "attempts": 1,
-          "mean_entropy_norm": 0.4336,
-          "mean_js_divergence": 0.411,
-          "min_samples": 199,
-          "max_samples": 2611,
-          "std_samples": 957.25
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 0,
-              "1": 69,
-              "2": 0,
-              "3": 0,
-              "4": 130,
-              "5": 0
-            },
-            "total": 199,
-            "entropy_norm": 0.3602,
-            "js_divergence": 0.4629
-          },
-          "c2": {
-            "counts": {
-              "0": 0,
-              "1": 1003,
-              "2": 0,
-              "3": 0,
-              "4": 1158,
-              "5": 53
-            },
-            "total": 2214,
-            "entropy_norm": 0.4393,
-            "js_divergence": 0.4107
-          },
-          "c3": {
-            "counts": {
-              "0": 0,
-              "1": 0,
-              "2": 986,
-              "3": 1225,
-              "4": 85,
-              "5": 32
-            },
-            "total": 2328,
-            "entropy_norm": 0.492,
-            "js_divergence": 0.3858
-          },
-          "c4": {
-            "counts": {
-              "0": 1226,
-              "1": 1,
-              "2": 0,
-              "3": 61,
-              "4": 1,
-              "5": 1322
-            },
-            "total": 2611,
-            "entropy_norm": 0.4428,
-            "js_divergence": 0.3845
-          }
-        }
-      }
-    },
-    "seed_2026": {
-      "alpha_10": {
-        "summary": {
-          "alpha": 10.0,
-          "seed": 2026,
-          "attempts": 1,
-          "mean_entropy_norm": 0.9674,
-          "mean_js_divergence": 0.0185,
-          "min_samples": 1507,
-          "max_samples": 2045,
-          "std_samples": 224.16
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 474,
-              "1": 277,
-              "2": 132,
-              "3": 239,
-              "4": 155,
-              "5": 480
-            },
-            "total": 1757,
-            "entropy_norm": 0.9372,
-            "js_divergence": 0.0351
-          },
-          "c2": {
-            "counts": {
-              "0": 122,
-              "1": 234,
-              "2": 197,
-              "3": 383,
-              "4": 346,
-              "5": 225
-            },
-            "total": 1507,
-            "entropy_norm": 0.9648,
-            "js_divergence": 0.0198
-          },
-          "c3": {
-            "counts": {
-              "0": 330,
-              "1": 305,
-              "2": 386,
-              "3": 226,
-              "4": 363,
-              "5": 435
-            },
-            "total": 2045,
-            "entropy_norm": 0.9892,
-            "js_divergence": 0.0092
-          },
-          "c4": {
-            "counts": {
-              "0": 300,
-              "1": 257,
-              "2": 271,
-              "3": 438,
-              "4": 510,
-              "5": 267
-            },
-            "total": 2043,
-            "entropy_norm": 0.9784,
-            "js_divergence": 0.0099
-          }
-        }
-      },
-      "alpha_1": {
-        "summary": {
-          "alpha": 1.0,
-          "seed": 2026,
-          "attempts": 1,
-          "mean_entropy_norm": 0.8159,
-          "mean_js_divergence": 0.1321,
-          "min_samples": 988,
-          "max_samples": 2927,
-          "std_samples": 790.88
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 442,
-              "1": 191,
-              "2": 0,
-              "3": 8,
-              "4": 528,
-              "5": 18
-            },
-            "total": 1187,
-            "entropy_norm": 0.6247,
-            "js_divergence": 0.2697
-          },
-          "c2": {
-            "counts": {
-              "0": 531,
-              "1": 652,
-              "2": 224,
-              "3": 193,
-              "4": 125,
-              "5": 525
-            },
-            "total": 2250,
-            "entropy_norm": 0.9154,
-            "js_divergence": 0.0634
-          },
-          "c3": {
-            "counts": {
-              "0": 124,
-              "1": 95,
-              "2": 262,
-              "3": 142,
-              "4": 357,
-              "5": 8
-            },
-            "total": 988,
-            "entropy_norm": 0.8501,
-            "js_divergence": 0.1184
-          },
-          "c4": {
-            "counts": {
-              "0": 129,
-              "1": 135,
-              "2": 500,
-              "3": 943,
-              "4": 364,
-              "5": 856
-            },
-            "total": 2927,
-            "entropy_norm": 0.8735,
-            "js_divergence": 0.0769
-          }
-        }
-      },
-      "alpha_0.5": {
-        "summary": {
-          "alpha": 0.5,
-          "seed": 2026,
-          "attempts": 1,
-          "mean_entropy_norm": 0.6461,
-          "mean_js_divergence": 0.2416,
-          "min_samples": 591,
-          "max_samples": 3949,
-          "std_samples": 1263.67
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 107,
-              "1": 1,
-              "2": 114,
-              "3": 127,
-              "4": 81,
-              "5": 161
-            },
-            "total": 591,
-            "entropy_norm": 0.89,
-            "js_divergence": 0.0806
-          },
-          "c2": {
-            "counts": {
-              "0": 4,
-              "1": 188,
-              "2": 346,
-              "3": 1,
-              "4": 902,
-              "5": 3
-            },
-            "total": 1444,
-            "entropy_norm": 0.5223,
-            "js_divergence": 0.3486
-          },
-          "c3": {
-            "counts": {
-              "0": 960,
-              "1": 866,
-              "2": 525,
-              "3": 1,
-              "4": 378,
-              "5": 1219
-            },
-            "total": 3949,
-            "entropy_norm": 0.8563,
-            "js_divergence": 0.1175
-          },
-          "c4": {
-            "counts": {
-              "0": 155,
-              "1": 18,
-              "2": 1,
-              "3": 1157,
-              "4": 13,
-              "5": 24
-            },
-            "total": 1368,
-            "entropy_norm": 0.3158,
-            "js_divergence": 0.4195
-          }
-        }
-      },
-      "alpha_0.1": {
-        "summary": {
-          "alpha": 0.1,
-          "seed": 2026,
-          "attempts": 1,
-          "mean_entropy_norm": 0.4879,
-          "mean_js_divergence": 0.3564,
-          "min_samples": 497,
-          "max_samples": 3228,
-          "std_samples": 1086.76
-        },
-        "clients": {
-          "c1": {
-            "counts": {
-              "0": 317,
-              "1": 789,
-              "2": 0,
-              "3": 0,
-              "4": 0,
-              "5": 3
-            },
-            "total": 1109,
-            "entropy_norm": 0.3439,
-            "js_divergence": 0.4927
-          },
-          "c2": {
-            "counts": {
-              "0": 0,
-              "1": 0,
-              "2": 30,
-              "3": 1285,
-              "4": 974,
-              "5": 229
-            },
-            "total": 2518,
-            "entropy_norm": 0.5478,
-            "js_divergence": 0.3003
-          },
-          "c3": {
-            "counts": {
-              "0": 896,
-              "1": 283,
-              "2": 955,
-              "3": 0,
-              "4": 0,
-              "5": 1094
-            },
-            "total": 3228,
-            "entropy_norm": 0.7234,
-            "js_divergence": 0.2338
-          },
-          "c4": {
-            "counts": {
-              "0": 13,
-              "1": 1,
-              "2": 1,
-              "3": 1,
-              "4": 400,
-              "5": 81
-            },
-            "total": 497,
-            "entropy_norm": 0.3367,
-            "js_divergence": 0.399
-          }
-        }
-      }
-    }
-  }
+  ]
 }

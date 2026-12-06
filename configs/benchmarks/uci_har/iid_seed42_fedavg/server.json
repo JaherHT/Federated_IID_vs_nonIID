@@ -1,0 +1,104 @@
+{
+  "dataset": "uci_har",
+  "seed": 42,
+  "network": {
+    "host": "0.0.0.0",
+    "port": 5000
+  },
+  "strategy": "fedavg",
+  "rounds": 5,
+  "expected_clients": 4,
+  "expected_client_ids": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "min_clients": 4,
+  "start_timeout_s": 600,
+  "round_timeout_s": 120,
+  "training": {
+    "local_epochs": 1,
+    "kd_epochs": 1,
+    "temperature": 2.0,
+    "batch_size": 64,
+    "lr": 0.001,
+    "optimizer": "adam"
+  },
+  "model": {
+    "architecture": "mlp_tabular",
+    "distill_epochs": 1,
+    "distill_lr": 0.001
+  },
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "paths": {
+    "public_file": "data/processed/uci_har/public.npz",
+    "test_file": "data/processed/uci_har/test.npz",
+    "out_root": "runs/benchmarks/uci_har/iid_seed42_fedavg"
+  },
+  "experiment": {
+    "dataset": "uci_har",
+    "partition": "iid",
+    "alpha": null,
+    "seed": 42,
+    "pool_sha256": "bb1cab3ae70c84a14ea95cdfe927124a1e6a5ddf4def2cc53a764b1b068c07f6",
+    "public_sha256": "e8129154a7ce834136488f49efb1e6f4cd0609945e66aa16ccb3d5912c7e2f29",
+    "distributions": {
+      "c1": {
+        "counts": {
+          "0": 266,
+          "1": 252,
+          "2": 223,
+          "3": 296,
+          "4": 358,
+          "5": 383
+        },
+        "total": 1778,
+        "entropy_norm": 0.9897544241557416,
+        "js_divergence": 0.001164507737033341
+      },
+      "c2": {
+        "counts": {
+          "0": 319,
+          "1": 261,
+          "2": 265,
+          "3": 296,
+          "4": 315,
+          "5": 322
+        },
+        "total": 1778,
+        "entropy_norm": 0.997985925694028,
+        "js_divergence": 0.0008050975353866823
+      },
+      "c3": {
+        "counts": {
+          "0": 298,
+          "1": 271,
+          "2": 218,
+          "3": 338,
+          "4": 332,
+          "5": 321
+        },
+        "total": 1778,
+        "entropy_norm": 0.994225949896308,
+        "js_divergence": 0.0005677605945460743
+      },
+      "c4": {
+        "counts": {
+          "0": 303,
+          "1": 249,
+          "2": 240,
+          "3": 316,
+          "4": 329,
+          "5": 341
+        },
+        "total": 1778,
+        "entropy_norm": 0.9951693040304022,
+        "js_divergence": 6.664454684620092e-05
+      }
+    }
+  }
+}

@@ -1,5 +1,4 @@
 {
-  "name": "fashion_mnist",
   "display_name": "Fashion-MNIST",
   "modality": "image",
   "input_shape": [
@@ -20,35 +19,37 @@
     "Bag",
     "Ankle boot"
   ],
-  "dtype": "uint8",
-  "train_size": 60000,
+  "name": "fashion_mnist",
+  "train_size": 58000,
+  "public_size": 2000,
   "test_size": 10000,
   "normalization": {
     "scale": 255.0,
-    "mean": 0.286041,
-    "std": 0.353024
+    "mean": 0.285998362965876,
+    "std": 0.3529507761099249
   },
+  "preprocessing": "normalization fitted on private training pool only; public excluded from train; official test untouched",
+  "public_seed": 2026,
   "source_urls": {
     "train_images": "https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/train-images-idx3-ubyte.gz",
     "train_labels": "https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/train-labels-idx1-ubyte.gz",
     "test_images": "https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/t10k-images-idx3-ubyte.gz",
     "test_labels": "https://raw.githubusercontent.com/zalandoresearch/fashion-mnist/master/data/fashion/t10k-labels-idx1-ubyte.gz"
   },
-  "clients": [
-    "c1",
-    "c2",
-    "c3",
-    "c4"
-  ],
+  "source_sha256": null,
   "seeds": [
-    42,
-    123,
-    2026
+    42
   ],
   "alphas": [
     10.0,
     1.0,
     0.5,
     0.1
+  ],
+  "clients": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
   ]
 }
