@@ -153,3 +153,11 @@ anterior. ?Ahora ? en vivo? sigue la ?ltima observaci?n. Las ejecuciones guardad
 se identifican como hist?ricas. Los colores usan estados y aportes registrados;
 las flechas describen el flujo l?gico, no tr?fico de paquetes medido. No se dibujan
 enlaces P2P ni arquitecturas futuras que el backend todav?a no registra.
+
+
+En vivo, las flechas avanzan en la direcci?n de los env?os observados y los nodos
+pulsan mientras entrenan o agregan. El servidor conserva las ?ltimas 100 fases con
+su ronda y marca de tiempo: permite visualizar durante 3 segundos operaciones que
+terminan entre consultas del monitor (cada 1,5 s). No se mide cada paquete TCP.
+Las animaciones se detienen en hist?ricos, al terminar, al expirar el heartbeat o
+al perder conexi?n con el monitor. Se respeta la preferencia de movimiento reducido.

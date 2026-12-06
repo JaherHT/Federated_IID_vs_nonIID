@@ -38,6 +38,18 @@ class DashboardTests(unittest.TestCase):
         monitor.close("interrupted")
         self.assertEqual(run_state(self.folder)[0], "interrupted")
 
+    def test_fast_phase_transitions_survive_heartbeat_and_are_bounded(self):
+        monitor = RunMonitor(self.folder)
+        for phase in ("distributing", "collecting", "aggregating"):
+            monitor.update(phase=phase, round=1)
+        monitor.update()
+        events = self.repo.details("example/server_output")["live"]["phase_history"]
+        self.assertEqual([e["phase"] for e in events], ["distributing", "collecting", "aggregating"])
+        self.assertTrue(all(e["round"] == 1 and isinstance(e["at"], float) for e in events))
+        for number in range(2, 106):
+            monitor.update(phase="distributing", round=number)
+        self.assertEqual(len(read_json(monitor.path)["phase_history"]), 100)
+
     def test_only_complete_csv_rows_and_finite_numbers_are_exposed(self):
         path = self.folder / "metrics.csv"
         path.write_text("round,test_acc,test_loss\n0,0.1,NaN\n1,0.", encoding="utf-8")

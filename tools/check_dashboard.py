@@ -55,9 +55,11 @@ def main():
             assert page.locator('#kpis .kpi').count()==4
             assert page.locator('#main-chart svg').count()==1
             assert page.locator('#experiment-topology svg').count()==1
+            assert page.locator('#experiment-topology .flow-active').count()==0
             assert page.locator('#experiment-topology').inner_text().count('Cliente ')==4
             page.locator('#topology-round').select_option('1')
             assert 'Consulta histórica · Ronda 1' in page.locator('#topology-caption').inner_text()
+            assert page.locator('#experiment-topology .flow-active').count()==0
             assert 'Aporte validado' in page.locator('#experiment-topology').inner_text()
             page.locator('#topology-round').select_option('latest')
             page.screenshot(path=str(args.output/'topology-centralized.png'),full_page=False)

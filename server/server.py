@@ -519,7 +519,7 @@ class Server:
             self.accept_one(listener)
         log.info("=== ROUND %d/%d ===", r, self.rounds)
         started = time.time()
-        self.monitor.update(phase="collecting", round=r, round_started_at=started)
+        self.monitor.update(phase="distributing", round=r, round_started_at=started)
         if self.strategy == "fedavg":
             message = {"type": "ROUND", "round": r, "weights": self._weights_np(),
                        "config": self.round_config()}
@@ -540,6 +540,7 @@ class Server:
             self.record_round(r, time.time() - started, len(self.alive()), 0, loss, acc, None)
             return
         log.info("round %d: waiting up to %.0f s for %d client(s)", r, self.round_timeout_s, len(expected))
+        self.monitor.update(phase="collecting")
         updates = self.collect_updates(r, expected, listener)
         self.monitor.update(phase="aggregating")
         delegated = self.delegate_aggregation(updates, r, listener) if self.architecture == "delegated" and updates else None
@@ -785,7 +786,7 @@ class Server:
                     if problem:
                         break
                     self.aggregation_seconds = float(seconds)
-                    decision.update(status="completed", aggregation_seconds=self.aggregation_seconds,
+                    decision.update(status="completed", completed_at=time.time(), aggregation_seconds=self.aggregation_seconds,
                                     request_seconds=time.perf_counter()-started, contributors=contributors)
                     self._publish_elections()
                     self.monitor.client(cid, status="aggregated", round=r)

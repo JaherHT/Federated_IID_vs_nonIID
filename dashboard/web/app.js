@@ -7,7 +7,7 @@ const num = v => fmt(v, 0);
 const labels = {live:'En vivo',completed:'Completado',interrupted:'Interrumpido',error:'Error',stale:'Sin señal reciente',archive:'Registro guardado',starting:'Iniciando',waiting_clients:'Esperando clientes',collecting:'Entrenamiento local',aggregating:'Agregando y evaluando',evaluating:'Evaluando modelo inicial',saving:'Guardando modelo',connected:'Conectado',training:'Entrenando',updated:'Actualización recibida',missed:'Sin respuesta',offline:'Desconectado',rejected:'Rechazado',not_connected:'Sin conexión registrada',archived:'Registro guardado',unknown:'Sin reportar',mixed:'Mixta',iid:'IID','non-iid':'non-IID'};
 const label = key => labels[key] || key || '—';
 const state = {runs:[], id:null, followLive:true, run:null, page:'overview', metric:'test_acc', distributions:null, compareData:null, connected:false};
-Object.assign(labels,{connecting:'Conectando al servidor',retrying:'Reintentando conexión',waiting_round:'Conectado · esperando ronda',ready:'Datos y modelo listos',data_present:'Archivos preparados presentes',metadata_only:'Solo metadatos · faltan muestras',external_data:'Datos externos · sin integrar'});
+Object.assign(labels,{distributing:'Distribuyendo modelo',connecting:'Conectando al servidor',retrying:'Reintentando conexión',waiting_round:'Conectado · esperando ronda',ready:'Datos y modelo listos',data_present:'Archivos preparados presentes',metadata_only:'Solo metadatos · faltan muestras',external_data:'Datos externos · sin integrar'});
 Object.assign(labels,{selecting_aggregator:'Midiendo y eligiendo agregador',delegating:'Cliente agregando',round_pause:'Pausa entre rondas',aggregated:'Agregó esta ronda',centralized:'CenFL · servidor fijo',delegated:'Cliente elegido · relay central',round_robin:'Round-Robin',lottery:'Lotería uniforme',adaptive:'Adaptativa',fedavg:'Media ponderada (FedAvg)',median:'Mediana por coordenada',trimmed_mean:'Media recortada'});
 const pages = {overview:'Vista general',clients:'Clientes federados',training:'Entrenamiento',aggregation:'Agregación y elecciones',compare:'IID vs non-IID',data:'Distribución de datos',settings:'Configuración'};
 const blank = text => `<div class="blank">${escapeHTML(text)}</div>`;
@@ -81,6 +81,10 @@ function renderTopology(r) {
   const rounds=[...new Set([...metrics.map(m=>m.round),...history.map(e=>e.round)])].filter(Number.isFinite).sort((a,b)=>a-b);
   setOptions($('topology-round'),[{value:'latest',text:r.status==='live'?'Ahora · en vivo':'Última observación'},...rounds.map(n=>({value:String(n),text:`Ronda ${n}`}))],state.topologyRound);
   const replay=state.topologyRound!=='latest';
+  const live=!replay && r.status==='live' && state.connected;
+  const phase=r.live.phase;
+  const recent=p=>live && (phase===p || (r.live.phase_history||[]).some(e=>e.phase===p && e.round===r.live.round && Date.now()/1000-e.at>=0 && Date.now()/1000-e.at<3));
+  $('experiment-topology').classList.toggle('motion-paused',!live);
   const round=replay?Number(state.topologyRound):(r.status==='live'?r.live.round:rounds.at(-1));
   const attempts=history.filter(e=>e.round===round), election=attempts.at(-1);
   const delegated=r.architecture==='delegated', supported=['centralized','delegated'].includes(r.architecture||'centralized');
@@ -90,7 +94,7 @@ function renderTopology(r) {
   $('topology-tags').innerHTML=tags.map(t=>`<span class="small-badge">${escapeHTML(t)}</span>`).join('');
   if(!supported){$('experiment-topology').innerHTML=blank(`Arquitectura ${r.architecture}: métricas disponibles; todavía no hay un mapa de enlaces registrado para este modo.`);$('topology-caption').textContent='No se infieren enlaces de red de una arquitectura desconocida.';return;}
   const clients=r.clients, H=Math.max(360,clients.length*76+50), cy=H/2, marker='topology-arrow';
-  const edge=(d,color,dashed=false)=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="2" ${dashed?'stroke-dasharray="5 5"':''} marker-end="url(#${marker})"/>`;
+  const edge=(d,color,dashed=false,active=false)=>`<path class="${active?'flow-active':''}" d="${d}" fill="none" stroke="${color}" stroke-width="${active?3:2}" ${dashed||active?'stroke-dasharray="7 6"':''} marker-end="url(#${marker})"/>`;
   const box=(x,y,w,title,detail,color,tooltip='')=>`<g><title>${escapeHTML(tooltip||title+' · '+detail)}</title><rect x="${x}" y="${y-27}" width="${w}" height="54" rx="10" fill="#10263d" stroke="${color}" stroke-width="2"/><text x="${x+w/2}" y="${y-4}" text-anchor="middle">${escapeHTML(title)}</text><text class="graph-small" x="${x+w/2}" y="${y+16}" text-anchor="middle">${escapeHTML(detail)}</text></g>`;
   let nodes='',edges='';
   clients.forEach((c,i)=>{
@@ -99,20 +103,24 @@ function renderTopology(r) {
     const status=replay?(recorded?(recorded.status==='ok'?'Aporte validado':recorded.status):'Sin registro'):label(c.status);
     const failed=(recorded&&recorded.status!=='ok')||(!replay&&['offline','rejected','missed'].includes(c.status));
     const color=failed?'#f4b95f':contributed?'#48cfcc':replay||c.status==='not_connected'?'#60758b':'#77acff';
-    edges+=edge(`M215 ${y} L260 ${y} L325 ${cy-8}`,color,!contributed);
-    edges+=edge(`M325 ${cy+10} L275 ${y+24} L215 ${y+24}`,'#335879',true);
-    nodes+=box(15,y,200,`Cliente ${c.id}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`);
+    const available=!['offline','rejected','not_connected','missed'].includes(c.status);
+    const uploaded=live && c.status==='updated' && c.round===round && Date.now()/1000-c.event_at<3;
+    edges+=edge(`M215 ${y} L260 ${y} L325 ${cy-8}`,color,!contributed,uploaded);
+    edges+=edge(`M325 ${cy+10} L275 ${y+24} L215 ${y+24}`,'#77acff',true,available&&recent('distributing'));
+    const training=live && phase==='collecting' && c.status==='training';
+    nodes+=`<g class="${training?'node-training':''}">${box(15,y,200,`Cliente ${c.id}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`)}</g>`;
   });
-  edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election);
-  if(delegated)edges+=edge(`M710 ${cy+28} L710 ${cy+85} L420 ${cy+85} L420 ${cy+29}`,'#48cfcc',true);
-  nodes+=box(325,cy,190,'Coordinador',delegated?'Relay + evaluación':'Agrega + evalúa','#77acff');
-  nodes+=box(615,cy,190,delegated?(selected?`Agregador ${selected}`:'Agregador por elegir'):'Modelo global',delegated?(election?.status==='failed'?'Intento fallido':election?.status==='completed'?'Cálculo completado':'Esperando elección'):'Evaluación en test',election?.status==='failed'?'#f4b95f':'#48cfcc');
+  edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election,delegated?recent('delegating')&&!!selected:recent('aggregating'));
+  if(delegated)edges+=edge(`M710 ${cy+28} L710 ${cy+85} L420 ${cy+85} L420 ${cy+29}`,'#48cfcc',true,live&&election?.status==='completed'&&Date.now()/1000-(election.completed_at||0)<3);
+  nodes+=`<g class="${live&&['aggregating','evaluating','selecting_aggregator'].includes(phase)?'node-training':''}">${box(325,cy,190,'Coordinador',live?label(phase):delegated?'Relay + evaluación':'Agrega + evalúa','#77acff')}</g>`;
+  nodes+=`<g class="${live&&phase==='delegating'?'node-training':''}">`+box(615,cy,190,delegated?(selected?`Agregador ${selected}`:'Agregador por elegir'):'Modelo global',delegated?(election?.status==='failed'?'Intento fallido':election?.status==='completed'?'Cálculo completado':'Esperando elección'):'Evaluación en test',election?.status==='failed'?'#f4b95f':'#48cfcc')+'</g>';
   if(r.strategy==='logits'){
     edges+=edge(`M615 ${cy+123} L515 ${cy+28}`,'#77acff',true);
     nodes+=box(615,cy+123,190,'Datos públicos','Consenso + destilación','#77acff','Ejemplos públicos compartidos para alinear probabilidades; los datos privados permanecen locales.');
   }
-  $('experiment-topology').innerHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker></defs>${edges}${nodes}<text class="graph-small" x="263" y="20" text-anchor="middle">Aportes →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
-  $('topology-caption').textContent=`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} Flechas de vuelta: distribución del modelo; las líneas representan el flujo lógico, no paquetes en tránsito.${replay?' Estados según aportes registrados en esa ronda.':''}`;
+  const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker></defs>${edges}${nodes}<text class="graph-small" x="263" y="20" text-anchor="middle">Aportes →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
+  if($('experiment-topology')._graphHTML!==graphHTML){$('experiment-topology').innerHTML=graphHTML;$('experiment-topology')._graphHTML=graphHTML;}
+  $('topology-caption').textContent=`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} ${live?'Fase: '+label(phase)+'. Flechas móviles: operación actual o registrada en los últimos 3 s. ':''}Flechas de vuelta: distribución del modelo. La animación representa operaciones observadas, no paquetes individuales.${replay?' Estados según aportes registrados en esa ronda.':''}`;
 }
 
 function renderRun() {
@@ -192,6 +200,7 @@ function renderAggregation(r) {
 
 function connectionError(error) {
   state.connected=false;
+  $('experiment-topology').classList.add('motion-paused');
   $('connection').textContent='Sin conexión';$('connection').className='badge warn';
   $('notice').className='notice error';
   $('notice').textContent='No se pudo actualizar el monitor. Los valores visibles son la última lectura; se reintentará automáticamente.';

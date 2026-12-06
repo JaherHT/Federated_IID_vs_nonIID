@@ -56,6 +56,9 @@ class RunMonitor:
 
     def update(self, **fields):
         with self.lock:
+            if "phase" in fields and (fields["phase"] != self.state.get("phase") or fields.get("round", self.state.get("round")) != self.state.get("round")):
+                events = self.state.get("phase_history", [])
+                self.state["phase_history"] = (events + [{"phase": fields["phase"], "round": fields.get("round", self.state.get("round")), "at": time.time()}])[-100:]
             self.state.update(fields)
             self.state["updated_at"] = time.time()
             try:
