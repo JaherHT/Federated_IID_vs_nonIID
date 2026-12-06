@@ -54,6 +54,14 @@ def main():
             page.wait_for_function("(id)=>document.querySelector('#run-subtitle').textContent.includes(id)",arg=central['id'])
             assert page.locator('#kpis .kpi').count()==4
             assert page.locator('#main-chart svg').count()==1
+            assert page.locator('#experiment-topology svg').count()==1
+            assert page.locator('#experiment-topology').inner_text().count('Cliente ')==4
+            page.locator('#topology-round').select_option('1')
+            assert 'Consulta histórica · Ronda 1' in page.locator('#topology-caption').inner_text()
+            assert 'Aporte validado' in page.locator('#experiment-topology').inner_text()
+            page.locator('#topology-round').select_option('latest')
+            page.screenshot(path=str(args.output/'topology-centralized.png'),full_page=False)
+            checks.append('overview topology and recorded round playback')
             page.get_by_role('button',name='Loss',exact=True).click()
             assert 'Loss de test' in page.locator('#chart-caption').inner_text()
             checks.append('overview and metric switch')
@@ -83,6 +91,11 @@ def main():
             assert page.locator('#candidate-table tbody tr').count()>0
             assert page.locator('#election-table tbody tr').count()>0
             page.screenshot(path=str(args.output/'delegated.png'),full_page=False)
+            page.get_by_role('button',name='Vista general',exact=False).click()
+            page.locator('#topology-round').select_option('1')
+            assert 'Agregador c' in page.locator('#experiment-topology').inner_text()
+            assert 'No hay P2P directo' in page.locator('#topology-caption').inner_text()
+            page.screenshot(path=str(args.output/'topology-delegated.png'),full_page=False)
             checks.append('delegated elections and measured candidates')
             page.get_by_role('button',name='Distribución de datos',exact=False).click()
             page.locator('#dataset-inventory tbody tr').first.wait_for()
@@ -100,6 +113,9 @@ def main():
             assert 'secret.key' not in page.locator('#config').inner_text()
             checks.append('configuration excludes secrets')
             page.set_viewport_size({'width':390,'height':844})
+            page.get_by_role('button',name='Vista general',exact=False).click()
+            page.screenshot(path=str(args.output/'topology-mobile.png'),full_page=True)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.locator('#run-select').select_option(central['id'])
             page.wait_for_function("document.querySelector('#aggregation-title').textContent==='El servidor agrega en cada ronda'")
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -117,6 +133,21 @@ def main():
             page.get_by_role('button',name='Actualizar ahora').click()
             page.wait_for_function("document.querySelector('#connection').textContent==='Monitor conectado'")
             checks.append('connection failure and recovery')
+            page.set_viewport_size({'width':1512,'height':1000})
+            page.get_by_role('button',name='Vista general',exact=False).click()
+            variations=set()
+            for run in saved:
+                detail=api('/api/run?id='+run['id'])
+                config=detail['config']
+                signature=(detail['dataset'],detail['architecture'],detail['strategy'],detail['partition'],config.get('experiment',{}).get('alpha'),config.get('aggregation',{}).get('method'),config.get('aggregation',{}).get('policy'))
+                if signature in variations:continue
+                variations.add(signature)
+                page.locator('#run-select').select_option(run['id'])
+                page.wait_for_function("(id)=>document.querySelector('#run-subtitle').textContent.includes(id)",arg=run['id'])
+                assert page.locator('#experiment-topology svg').count()==1
+                assert page.locator('#topology-tags').inner_text().startswith(detail['dataset'])
+                if detail['strategy']=='logits':assert 'Datos públicos' in page.locator('#experiment-topology').inner_text()
+            checks.append(f'topology across {len(variations)} recorded experiment variations')
             assert not errors,errors
             browser.close()
         result={'status':'PASS','checks':checks,'javascript_errors':errors}

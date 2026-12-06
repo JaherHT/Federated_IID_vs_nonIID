@@ -74,8 +74,50 @@ function clientCard(c, detailed=false) {
   return `<article class="node-card"><div class="node-top"><div class="node-title"><span class="node-avatar">${escapeHTML(c.id.slice(-2).toUpperCase())}</span>Cliente ${escapeHTML(c.id)}</div><span class="node-status ${good?'good':bad?'bad':['missed','stale','not_connected'].includes(c.status)?'warning':''}">${escapeHTML(label(c.status))}</span></div><div class="node-metrics"><div><small>Accuracy local</small><strong>${pct(m.local_acc)}</strong></div><div><small>Muestras locales</small><strong>${num(c.n_train)}</strong></div>${detailed?`<div><small>Loss local</small><strong>${fmt(m.local_loss,4)}</strong></div><div><small>Entrenamiento</small><strong>${m.train_seconds==null?'—':fmt(m.train_seconds,1)+' s'}</strong></div><div><small>Norma actualización</small><strong>${fmt(m.update_norm,3)}</strong></div><div><small>Rondas sin aporte</small><strong>${num(c.misses)}</strong></div>`:''}</div><div class="node-foot">${escapeHTML(label(c.partition))} · ${escapeHTML(c.architecture||'Arquitectura sin reportar')}${detailed && c.address?' · '+escapeHTML(c.address):''}${m.round!=null?' · Último registro: ronda '+escapeHTML(m.round):''}</div></article>`;
 }
 
+// The topology uses recorded observations only; round playback never invents traffic.
+function renderTopology(r) {
+  if(state.topologyRun!==r.id){state.topologyRun=r.id;state.topologyRound='latest';}
+  const history=r.aggregation_history||[], metrics=r.metrics||[];
+  const rounds=[...new Set([...metrics.map(m=>m.round),...history.map(e=>e.round)])].filter(Number.isFinite).sort((a,b)=>a-b);
+  setOptions($('topology-round'),[{value:'latest',text:r.status==='live'?'Ahora · en vivo':'Última observación'},...rounds.map(n=>({value:String(n),text:`Ronda ${n}`}))],state.topologyRound);
+  const replay=state.topologyRound!=='latest';
+  const round=replay?Number(state.topologyRound):(r.status==='live'?r.live.round:rounds.at(-1));
+  const attempts=history.filter(e=>e.round===round), election=attempts.at(-1);
+  const delegated=r.architecture==='delegated', supported=['centralized','delegated'].includes(r.architecture||'centralized');
+  const selected=delegated?election?.selected:'server';
+  const aggregation=r.config.aggregation||{}, experiment=r.config.experiment||{};
+  const tags=[r.dataset||'Dataset sin reportar',label(r.architecture||'centralized'),label(r.partition),experiment.alpha!=null?`α = ${experiment.alpha}`:null,`${r.model||'Modelo sin reportar'} · ${r.strategy||'Estrategia sin reportar'}`,label(aggregation.method||election?.method||'fedavg'),delegated?label(aggregation.policy||election?.policy):'Agregador fijo',r.config.seed!=null?`Semilla ${r.config.seed}`:null].filter(Boolean);
+  $('topology-tags').innerHTML=tags.map(t=>`<span class="small-badge">${escapeHTML(t)}</span>`).join('');
+  if(!supported){$('experiment-topology').innerHTML=blank(`Arquitectura ${r.architecture}: métricas disponibles; todavía no hay un mapa de enlaces registrado para este modo.`);$('topology-caption').textContent='No se infieren enlaces de red de una arquitectura desconocida.';return;}
+  const clients=r.clients, H=Math.max(360,clients.length*76+50), cy=H/2, marker='topology-arrow';
+  const edge=(d,color,dashed=false)=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="2" ${dashed?'stroke-dasharray="5 5"':''} marker-end="url(#${marker})"/>`;
+  const box=(x,y,w,title,detail,color,tooltip='')=>`<g><title>${escapeHTML(tooltip||title+' · '+detail)}</title><rect x="${x}" y="${y-27}" width="${w}" height="54" rx="10" fill="#10263d" stroke="${color}" stroke-width="2"/><text x="${x+w/2}" y="${y-4}" text-anchor="middle">${escapeHTML(title)}</text><text class="graph-small" x="${x+w/2}" y="${y+16}" text-anchor="middle">${escapeHTML(detail)}</text></g>`;
+  let nodes='',edges='';
+  clients.forEach((c,i)=>{
+    const y=42+i*76, recorded=(c.history||[]).filter(m=>Number(m.round)===round).at(-1);
+    const contributed=recorded?.status==='ok'||election?.contributors?.includes(c.id);
+    const status=replay?(recorded?(recorded.status==='ok'?'Aporte validado':recorded.status):'Sin registro'):label(c.status);
+    const failed=(recorded&&recorded.status!=='ok')||(!replay&&['offline','rejected','missed'].includes(c.status));
+    const color=failed?'#f4b95f':contributed?'#48cfcc':replay||c.status==='not_connected'?'#60758b':'#77acff';
+    edges+=edge(`M215 ${y} L260 ${y} L325 ${cy-8}`,color,!contributed);
+    edges+=edge(`M325 ${cy+10} L275 ${y+24} L215 ${y+24}`,'#335879',true);
+    nodes+=box(15,y,200,`Cliente ${c.id}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`);
+  });
+  edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election);
+  if(delegated)edges+=edge(`M710 ${cy+28} L710 ${cy+85} L420 ${cy+85} L420 ${cy+29}`,'#48cfcc',true);
+  nodes+=box(325,cy,190,'Coordinador',delegated?'Relay + evaluación':'Agrega + evalúa','#77acff');
+  nodes+=box(615,cy,190,delegated?(selected?`Agregador ${selected}`:'Agregador por elegir'):'Modelo global',delegated?(election?.status==='failed'?'Intento fallido':election?.status==='completed'?'Cálculo completado':'Esperando elección'):'Evaluación en test',election?.status==='failed'?'#f4b95f':'#48cfcc');
+  if(r.strategy==='logits'){
+    edges+=edge(`M615 ${cy+123} L515 ${cy+28}`,'#77acff',true);
+    nodes+=box(615,cy+123,190,'Datos públicos','Consenso + destilación','#77acff','Ejemplos públicos compartidos para alinear probabilidades; los datos privados permanecen locales.');
+  }
+  $('experiment-topology').innerHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker></defs>${edges}${nodes}<text class="graph-small" x="263" y="20" text-anchor="middle">Aportes →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
+  $('topology-caption').textContent=`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} Flechas de vuelta: distribución del modelo; las líneas representan el flujo lógico, no paquetes en tránsito.${replay?' Estados según aportes registrados en esa ronda.':''}`;
+}
+
 function renderRun() {
   const r=state.run;if(!r)return;
+  renderTopology(r);
   const latest=r.metrics.at(-1)||{}, first=r.metrics[0]||{};
   const connected=r.status==='live'?r.clients.filter(c=>!['offline','rejected','not_connected'].includes(c.status)).length:null;
   const expected=r.config.expected_clients ?? r.live.expected_clients ?? r.clients.length;
@@ -130,7 +172,7 @@ function renderAggregation(r) {
   $('election-overview').innerHTML=`<div class="election-summary"><div><strong>${escapeHTML(selected==='server'?'Servidor central':selected==='Por elegir'?selected:'Cliente '+selected)}</strong><p class="muted">${escapeHTML(policy)} · ${escapeHTML(method)}${last?' · Ronda '+last.round:''}</p></div><span class="badge ${last?.status==='completed'?'live':last?.status==='failed'?'warn':''}">${escapeHTML(last?last.status==='completed'?'Cálculo completado':last.status==='failed'?'Intento fallido':'Elección registrada':delegated?'Esperando actualizaciones':'Agregación central')}</span></div><p class="muted footnote">${delegated?'El cliente elegido calcula la agregación. El coordinador sigue transportando las actualizaciones y evaluando el modelo.':'El servidor calcula la agregación; esta ejecución no cambia el rol entre clientes.'}</p>`;
   $('aggregation-kpis').innerHTML=kpi('Último agregador',selected==='server'?'Servidor':selected,last?'Ronda '+last.round:'Todavía sin elección',true)+kpi('Cálculos completados',num(completed.length),delegated?'Confirmados por respuesta del cliente':'Esta ejecución utiliza el servidor')+kpi('Cambios de cliente',num(changes),'Entre agregaciones completadas')+kpi('Intentos fallidos',num(history.filter(e=>e.status==='failed').length),'Sin reemplazo silencioso por el servidor');
   if(!delegated)$('aggregation-kpis').innerHTML=kpi('Agregador fijo','Servidor','CenFL · sin elección de clientes',true)+kpi('Rondas agregadas',num(centralRounds.length),'Con al menos una actualización válida')+kpi('Método',method,'Calculado en el coordinador',false,true)+kpi('Último cálculo',centralRounds.length?fmt(centralRounds.at(-1).aggregation_seconds*1000,2)+' ms':'—','Tiempo de agregación; excluye evaluación');
-  const clients=r.clients.slice(0,8), H=Math.max(290,clients.length*68+50), center=H/2;
+  const clients=r.clients, H=Math.max(290,clients.length*68+50), center=H/2;
   const nodes=clients.map((c,i)=>{
     const y=35+i*(H-70)/Math.max(1,clients.length-1);
     return `<path d="M166 ${y} L235 ${y} L292 ${center}" stroke="#335879" fill="none" marker-end="url(#flow-arrow)"/><rect x="20" y="${y-22}" width="146" height="44" rx="8" fill="${c.id===selected?'#113c3d':'#142b46'}" stroke="${c.id===selected?'#48cfcc':'#335879'}"/><text x="93" y="${y+5}" text-anchor="middle">Cliente ${escapeHTML(c.id.slice(0,14))}</text>`;
@@ -143,7 +185,7 @@ function renderAggregation(r) {
     graph.insertAdjacentHTML('beforeend',`<path d="M470 ${center} L575 ${center}" fill="none" stroke="#77acff" stroke-width="2" marker-end="url(#flow-arrow)"/><rect x="580" y="${center-45}" width="160" height="90" rx="12" fill="#142b46" stroke="#77acff"/><text x="660" y="${center-5}" text-anchor="middle">Modelo global</text><text class="graph-small" x="660" y="${center+20}" text-anchor="middle">Evaluado en test</text>`);
   }
   const reason={highest_resource_score:'Mayor puntuación de recursos',next_active_registered_client:'Siguiente cliente activo en el orden registrado',uniform_seeded_draw:'Sorteo uniforme entre candidatos activos'};
-  $('candidate-table').innerHTML=last?`<p class="muted">${escapeHTML(reason[last.reason]||last.reason)} · ${escapeHTML(label(last.policy))}</p><table><thead><tr><th>Cliente</th><th>CPU usada</th><th>RAM usada</th><th>RTT</th><th>Fiabilidad</th><th>Elegido antes</th><th>Score</th><th>Elección</th></tr></thead><tbody>${last.candidates.map(c=>`<tr><td>${escapeHTML(c.id)}</td><td>${c.cpu==null?'—':fmt(c.cpu,1)+'%'}</td><td>${c.ram==null?'—':fmt(c.ram,1)+'%'}</td><td>${fmt(c.latency_ms,2)} ms</td><td>${pct(c.reliability)}</td><td>${num(c.selections_before)}</td><td>${fmt(last.scores?.[c.id],4)}</td><td>${c.id===last.selected?'Elegido':'—'}</td></tr>`).join('')}</tbody></table>`:blank(delegated?'Los candidatos aparecerán después de recibir las actualizaciones de la primera ronda.':'No hay elecciones de clientes en una ejecución centralizada.');
+  $('candidate-table').innerHTML=last?`<p class="muted">${escapeHTML(reason[last.reason]||last.reason)} · ${escapeHTML(label(last.policy))}</p><table><thead><tr><th>Cliente</th><th>CPU usada</th><th>RAM usada</th><th>RTT</th><th>Fiabilidad</th><th>Elegido antes</th><th>Score</th><th>Elección</th></tr></thead><tbody>${(last.candidates||[]).map(c=>`<tr><td>${escapeHTML(c.id)}</td><td>${c.cpu==null?'—':fmt(c.cpu,1)+'%'}</td><td>${c.ram==null?'—':fmt(c.ram,1)+'%'}</td><td>${fmt(c.latency_ms,2)} ms</td><td>${pct(c.reliability)}</td><td>${num(c.selections_before)}</td><td>${fmt(last.scores?.[c.id],4)}</td><td>${c.id===last.selected?'Elegido':'—'}</td></tr>`).join('')}</tbody></table>`:blank(delegated?'Los candidatos aparecerán después de recibir las actualizaciones de la primera ronda.':'No hay elecciones de clientes en una ejecución centralizada.');
   $('election-table').innerHTML=history.length?`<table><thead><tr><th>Ronda</th><th>Intento</th><th>Agregador</th><th>Política</th><th>Método</th><th>Resultado</th><th>Cálculo</th><th>Contribuyentes</th></tr></thead><tbody>${history.slice().reverse().map(e=>`<tr><td>${e.round}</td><td>${e.attempt}</td><td>${escapeHTML(e.selected)}</td><td>${escapeHTML(label(e.policy))}</td><td>${escapeHTML(label(e.method))}</td><td title="${escapeHTML(e.error||'')}">${e.status==='completed'?'Completado':e.status==='failed'?'Fallido':'Pendiente'}</td><td>${e.aggregation_seconds==null?'—':fmt(e.aggregation_seconds*1000,2)+' ms'}</td><td>${escapeHTML(e.contributors?.join(', ')||'—')}</td></tr>`).join('')}</tbody></table>`:blank('Sin elecciones registradas.');
   if(!delegated)$('election-table').innerHTML=centralRounds.length?`<table><thead><tr><th>Ronda</th><th>Agregador</th><th>Método</th><th>Actualizaciones</th><th>Cálculo</th><th>Accuracy</th></tr></thead><tbody>${centralRounds.slice().reverse().map(m=>`<tr><td>${num(m.round)}</td><td>Servidor</td><td>${escapeHTML(label(m.aggregation_method||'fedavg'))}</td><td>${num(m.updates_ok)}</td><td>${fmt(m.aggregation_seconds*1000,2)} ms</td><td>${pct(m.test_acc)}</td></tr>`).join('')}</tbody></table>`:blank('Esperando la primera agregación del servidor.');
 }
@@ -269,6 +311,7 @@ document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click'
 $('run-select').addEventListener('change',()=>{state.followLive=$('run-select').value==='__live__';state.id=state.followLive?null:$('run-select').value;requestRefresh();});
 $('refresh').addEventListener('click',requestRefresh);
 $('download').addEventListener('click',()=>{if(state.id)location.href='/api/download?id='+encodeURIComponent(state.id)+'&file=metrics.csv';});
+$('topology-round').addEventListener('change',event=>{state.topologyRound=event.target.value;if(state.run)renderTopology(state.run);});
 for(const id of ['compare-a','compare-b'])$(id).addEventListener('change',()=>renderComparison().catch(connectionError));
 for(const id of ['dataset','partition'])$(id).addEventListener('change',renderDistributions);
 let refreshing=false;

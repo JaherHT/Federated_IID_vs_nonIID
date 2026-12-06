@@ -138,3 +138,18 @@ Requiere `requirements-dev.txt`, Edge o Chromium instalado y una ejecución
 guardada de cada arquitectura. Comprueba navegación, modos de agregación,
 distribuciones, CSV, móvil y recuperación de conexión. En Linux instala el
 navegador con `python -m playwright install chromium` si aún no está disponible.
+
+
+## Grafo de cada experimento
+
+La vista general muestra todos los clientes registrados, el coordinador y el
+agregador de la ronda. Se adapta a CenFL y al c?lculo delegado con relay central,
+para los cuatro datasets, IID o Dirichlet, FedAvg o logits, los tres m?todos de
+agregaci?n y las tres pol?ticas de elecci?n. En logits incluye el conjunto p?blico.
+Las etiquetas muestran la configuraci?n registrada, incluido ? cuando corresponde.
+
+El selector ?Ronda del grafo? permite consultar aportes y elecciones de una ronda
+anterior. ?Ahora ? en vivo? sigue la ?ltima observaci?n. Las ejecuciones guardadas
+se identifican como hist?ricas. Los colores usan estados y aportes registrados;
+las flechas describen el flujo l?gico, no tr?fico de paquetes medido. No se dibujan
+enlaces P2P ni arquitecturas futuras que el backend todav?a no registra.
