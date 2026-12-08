@@ -5,6 +5,10 @@ The reference implementation lives in `common/protocol.py`; this document is
 the contract. A client may be re-implemented, but it must match this spec
 byte for byte.
 
+This document describes the base handshake and training exchange. The
+[aggregation extension](docs/aggregation_protocol.md) specifies resource
+probes, delegation, and retries on the same connection.
+
 **Timing:** the server opens a start window (`start_timeout_s`; 30 s in the
 shipped config) for the expected ids, then starts with whatever is connected
 (at least `min_clients`); with nobody connected it re-checks every 30 s. Each
@@ -73,6 +77,9 @@ In FedAvg mode the server compares `arch` with its shared model and logs a
 warning on mismatch; the client refuses to join when WELCOME announces a
 shared model that does not match its own.
 
+The reference client also sends `dataset_id` and `num_classes`. The server
+checks these fields against the selected dataset when provided.
+
 **WELCOME (server -> client):**
 
 | field        | type | notes                                        |
@@ -81,7 +88,7 @@ shared model that does not match its own.
 | proto        | int  | protocol version                             |
 | total_rounds | int  | rounds in the run                            |
 | public_size  | int  | samples in the public set                    |
-| num_classes  | int  | 10                                           |
+| num_classes  | int  | Selected dataset's class count, 10 for images and 6 for UCI HAR |
 | strategy     | str  | "logits" (probabilities) or "fedavg"         |
 | shared_model | str  | server-side model name (the shared model in FedAvg mode) |
 
@@ -154,13 +161,15 @@ back (this keeps every row a valid probability row). FedAvg mode: clip the
 delta dict. Report the pre-clip norm and whether clipping happened in
 `aux.probs_norm` / `aux.delta_norm` and `aux.clipped`.
 
-**What the server accepts:** exactly this conversation, and nothing else.
+**What the server accepts**
 
 - **First message on a connection:** HELLO with valid fields (known client_id,
   `ready` true, sane n_train). Anything else closes the connection.
-- **After that:** one UPDATE per open round, with valid fields and either
+- **Base training:** one UPDATE per open round, with valid fields and either
   probabilities of the exact expected shape and range, or a delta whose keys
-  and shapes match the shared model. Anything else closes the connection.
+  and shapes match the shared model.
+- **Delegated mode:** the coordinator also processes resource reports and
+  aggregation results as specified by the aggregation extension.
 - Duplicate and late updates are ignored (not a violation).
 - A rejected client may reconnect immediately; the server logs every refusal
   and reason.

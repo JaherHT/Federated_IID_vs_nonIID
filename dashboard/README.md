@@ -1,185 +1,119 @@
-# Monitor de procesos iniciados por consola
+# Live training dashboard
 
-## Qué se puede ver durante una ejecución
+The dashboard observes file-based telemetry from pooled training and from
+federated coordinator and client processes. It provides a read-only browser
+view of local activity and saved runs.
 
-- **Vista general:** flujo animado de distribución, aportes, sondas de recursos, encargo al agregador y evaluación. La fase activa y las últimas transiciones aparecen junto al mapa. En tradicional se muestra el entrenamiento y la evaluación en el servidor.
-- **Entrenamiento:** accuracy, F1 macro, pérdida, tráfico enviado y recibido y tiempos por ronda o época. Los nuevos puntos resaltan al cerrarse cada evaluación y se pueden descargar los valores en CSV.
-- **Agregación:** estados de cada intento, cambio de agregador, barras de score de cada candidato bajo la política adaptativa y desglose del elegido. [Políticas y métodos](../AGREGACION.md)
+## Start the dashboard
 
-Los datos se consultan cada 1,5 s. Los puntos se incorporan al guardarse la evaluación, y las animaciones del mapa representan actividad observada. El botón **Movimiento** y la preferencia del sistema permiten desactivar las animaciones. Las ejecuciones guardadas se presentan como historial.
-
-La métrica del equipo **AV/MiB** divide la cantidad de aportes aceptados entre los MiB de aplicación enviados y recibidos. Por ronda utiliza la diferencia entre contadores consecutivos. El total de la ejecución divide los aportes acumulados entre el tráfico desde la evaluación inicial, con 1 MiB = 1 048 576 bytes. La curva aparece también en históricos con contadores suficientes. El F1 por ronda se muestra si fue registrado. En tradicional se muestran las gráficas de test y duración.
-
-Arranca `INICIAR_DASHBOARD.cmd` y abre `http://127.0.0.1:8080`. Para observar elecciones con score, ejecuta `INICIAR_DEMO.cmd --policy adaptive --rounds 6` en otra ventana. [Comandos de defensa](../EXAMEN_FINAL.md)
-
-El dashboard observa cliente y servidor normales. No necesitas usar el lanzador
-de experimentos locales para ver actividad.
-
-**CenFL:** `INICIAR_CENTRALIZADO.cmd --dataset uci_har` inicia la demo con el
-servidor como agregador fijo. Consulta [CENTRALIZADO.md](../CENTRALIZADO.md).
-
-## PowerShell
-
-Desde la raíz de este checkout, define el intérprete en cada terminal:
+Follow the [repository quick start](../README.md#quick-start-on-windows) to
+prepare a dataset and a Python environment. Run the following commands from
+the repository root.
 
 ```powershell
-$PY = Join-Path $env:USERPROFILE '.venvs\fed-fmnist\Scripts\python.exe'
-if (-not (Test-Path $PY)) { $PY = (Get-Command python).Source }
-```
-
-Terminal del monitor:
-
-```powershell
+$PY = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 & $PY -m dashboard.server
 ```
 
-Abre http://127.0.0.1:8080. También puedes ejecutar INICIAR_DASHBOARD.cmd:
-busca ese entorno automáticamente o utiliza Python del PATH. Acepta la
-variable FEDERATED_PYTHON para indicar otro intérprete.
+Open **http://127.0.0.1:8080**. Select **En vivo · esperar servidor** to follow
+the latest experiment or leave the dashboard waiting for a new process.
+Select a named run to inspect its saved metrics. The frontend uses local
+HTML, CSS, and JavaScript. The server uses Python's standard library.
 
-Terminal de tu cliente:
-
-```powershell
-& $PY -m client.client --config client\config.json
-```
-
-El panel **Procesos iniciados por consola** muestra dataset, partición, destino,
-muestras, PID y estados de conexión, reintento, espera y entrenamiento. Funciona
-aunque el coordinador sea remoto y aún no responda. El monitor empieza una vez
-cargados el modelo y los datos; los errores anteriores aparecen en consola.
-
-En la máquina del coordinador:
+Open a second terminal to try adaptive election on UCI HAR.
 
 ```powershell
-& $PY -m server.server --config server\config.json --wait-all
+$PY = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+& $PY -m tools.aggregation_demo --dataset uci_har --policy adaptive --rounds 6
 ```
 
-**--wait-all** exige todos los clientes esperados antes de iniciar. Sin ese
-argumento se respeta el JSON existente: actualmente min_clients es 1 y
-start_timeout_s es 30; puede iniciar con un cliente al agotarse la ventana.
-El dashboard no modifica esa configuración.
+## Read the dashboard
 
-El servidor aparece antes de la primera ronda, esperando sus clientes. El
-selector empieza en **En vivo · esperar servidor** y detecta nuevas ejecuciones.
-Los resultados guardados se consultan seleccionándolos manualmente. Al terminar
-una ejecución observada conserva sus resultados hasta detectar el siguiente servidor.
+| Screen label | What it shows |
+| --- | --- |
+| **Vista general** | Animated model broadcasts, accepted updates, resource probes, delegated jobs, evaluation, and phase transitions. |
+| **Clientes** | Connected clients and local metrics. **Procesos iniciados por consola** in the overview also shows local clients waiting for a remote coordinator or retrying a connection. |
+| **Entrenamiento** | Test accuracy, macro F1 when recorded, loss, application bytes, round time, CSV export, and **Aportes válidos por MiB**. Pooled runs show test metrics and epoch duration. |
+| **Agregación** | Elected client, each attempt's result, resource measurements, and score contributions for adaptive selection. |
+| **IID vs non-IID** and **Distribución de datos** | Saved-run comparison, dataset metadata, shard availability, and class distributions when available. |
 
-## Máquinas y copias del código
+The browser polls about every 1.5 seconds. New chart points appear when
+evaluation is recorded. The topology animates from the coordinator's phase
+history and client events. Short phases remain visible for up to three
+seconds so they can appear between polls. Arrows represent logical message
+directions. Byte counters report measured application frame totals.
 
-- El panel local observa procesos de este checkout en esta máquina.
-- Para la federación completa consulta el dashboard de la máquina del servidor:
-  ahí se ven los clientes remotos que completaron HELLO.
-- Un cliente con servidor remoto muestra su estado local, sin inventar métricas
-  globales que solo posee el coordinador.
-- La carpeta anidada Federated_IID_vs_nonIID-master es otra copia. Ejecutar
-  código desde ella no activa la instrumentación de este checkout.
+Use **Ronda del grafo** to inspect an earlier round or **Ahora · en vivo** to
+follow the current phase. Animations pause for saved runs, stale telemetry,
+or a disconnected monitor. **Movimiento activado** controls motion and
+honors the system's reduced-motion preference. **Modo presentación** expands
+the dashboard. Press Escape to exit presentation mode.
 
-Para acceso LAN al dashboard del coordinador:
+**AV/MiB** (VU/MiB in the paper) divides accepted updates by sent-plus-received
+application MiB since round 0. The curve uses counter differences for each
+round, and the run total uses cumulative updates and bytes. The metric needs
+traffic and update counters. Client-side accuracy describes a client's
+shard. Global accuracy uses the coordinator's held-out test set.
+
+## Monitor console processes
+
+Start the coordinator and clients independently to watch console activity.
+Use the same checkout as the monitor for local client detection. With
+UCI HAR prepared, generate a set of configurations from PowerShell.
 
 ```powershell
-& $PY -m dashboard.server --host 0.0.0.0 --port 8080
+$PY = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+& $PY -m tools.configure_benchmark --dataset uci_har --architecture delegated --policy adaptive --server-host 127.0.0.1
 ```
 
-Abre http://IP_DEL_COORDINADOR:8080. Es de solo lectura y no incluye autenticación;
-por defecto solo escucha en localhost. HTTP 8080 y entrenamiento TCP 5000 son
-puertos distintos.
-
-## Datasets verificados
-
-La vista **Distribución de datos** descubre dinámicamente los directorios con
-meta.json en data/processed. Distingue archivos disponibles, solo metadatos y
-datos externos sin integrar. Los cuatro benchmarks ya preparados se describen
-en [EXAMEN_AVANCE.md](../EXAMEN_AVANCE.md).
-
-| Dataset | Ubicación | Estado |
-|---|---|---|
-| Fashion-MNIST | data/processed/fashion_mnist, iid y noniid | Archivos presentes; flujo actual configurado |
-| KMNIST | data/processed/kmnist | Preparado: IID y Dirichlet, CNN |
-| UCI HAR | data/processed/uci_har | Preparado: IID y Dirichlet, MLP tabular, seis clases |
-| MNIST | data/processed/mnist | Preparado desde el archivo local: IID y Dirichlet, CNN |
-| Sign Language MNIST | %USERPROFILE%/Downloads/sing_mnist | CSV externos; sin integrar |
-
-Los cuatro benchmarks son Fashion-MNIST, KMNIST, UCI HAR y MNIST.
-Sign Language MNIST permanece como archivo externo opcional, sin integrar.
-Cada entrenamiento utiliza uno de los cuatro datasets en sus cuatro clientes;
-no se mezclan cuatro tareas distintas en una misma federación.
-
-El cliente reporta dataset y partition en HELLO como campos opcionales.
-Se infieren desde meta.json y rutas legacy o se declaran en la configuración.
-El código lee normalización, forma de entrada y clases desde meta.json.
-Los benchmarks de imágenes usan CNN y diez clases; UCI HAR usa mlp_tabular
-con 561 variables y seis clases. El handshake evita mezclar datasets declarados
-distintos. Sign Language MNIST todavía requiere otra adaptación.
-
-La distribución original admite los dos formatos locales:
-cliente: {clase: cantidad} y cliente: {counts: {...}, total: ...}.
-
-## Métricas y almacenamiento
-
-Las curvas muestran accuracy/loss global sobre test. La accuracy local se
-calcula en el shard del cliente y no equivale a esa evaluación global.
-El coordinador escribe live_status.json junto a los CSV y artefactos originales.
-El cliente escribe .monitor/clients/, excluido de Git, sin claves, muestras ni pesos.
-
-El frontend consulta cada 1,5 segundos. El heartbeat se renueva cada 2 segundos;
-tras 10 segundos sin señal, el proceso se considera desactualizado. Un cierre
-limpio distingue completado, interrumpido y error; un cierre forzado conserva
-la última lectura hasta que expire. No se instrumenta cada minibatch.
-
-El dashboard usa la biblioteca estándar de Python y HTML/CSS/JavaScript sin CDN.
-No requiere Node ni instalar dependencias adicionales. El entrenamiento sí
-requiere las dependencias del repositorio.
-
-## Verificación
+Run the coordinator in one terminal.
 
 ```powershell
-& $PY -m unittest dashboard.test_dashboard -v
-& $PY tools/smoke_local.py --rounds 2
-& $PY tools/smoke_local.py --strategy logits --rounds 2
+$PY = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+$ConfigDir = 'configs/benchmarks/uci_har/dirichlet_seed42_alpha0.5_fedavg_delegated_adaptive_fedavg'
+& $PY -m server.server --config "$ConfigDir/server.json" --wait-all
 ```
 
-Opcionalmente comprueba sintaxis con node --check dashboard/web/app.js.
+Start four clients in separate terminals. Use a different file for each,
+from `client_c1.json` to `client_c4.json`.
 
-La regresión visual opcional se ejecuta con `python -m tools.check_dashboard`.
-Requiere `requirements-dev.txt`, Edge o Chromium instalado y una ejecución
-guardada de cada arquitectura. Comprueba navegación, modos de agregación,
-distribuciones, CSV, móvil y recuperación de conexión. En Linux instala el
-navegador con `python -m playwright install chromium` si aún no está disponible.
+```powershell
+$PY = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+$ConfigDir = 'configs/benchmarks/uci_har/dirichlet_seed42_alpha0.5_fedavg_delegated_adaptive_fedavg'
+& $PY -m client.client --config "$ConfigDir/client_c1.json"
+```
 
+The `--wait-all` flag requires every configured client before training.
+A client reports its state after loading its model and dataset. Errors
+during initialization appear in its console. Team clients may instead use
+their existing `client/config.json` and assigned shard. For multiple
+machines, set the coordinator's LAN address when generating the configs
+and use the same key, public pool, and dataset metadata. [LAN setup](../REVISION.md#protocolo-para-el-banco-físico)
 
-## Grafo de cada experimento
+Use the dashboard on the coordinator's machine for the global run and its
+registered remote clients. On a client machine it observes local processes.
+Allow LAN access on the coordinator with this command.
 
-La vista general muestra todos los clientes registrados, el coordinador y el
-agregador de la ronda. Se adapta a CenFL y al cálculo delegado con relay central,
-para los cuatro datasets, IID o Dirichlet, FedAvg o logits, los tres métodos de
-agregación y las tres políticas de elección. En logits incluye el conjunto público.
-Las etiquetas muestran la configuración registrada, incluido α cuando corresponde.
+```powershell
+python -m dashboard.server --host 0.0.0.0 --port 8080
+```
 
-El selector «Ronda del grafo» permite consultar aportes y elecciones de una ronda
-anterior. «Ahora · en vivo» sigue la última observación. Las ejecuciones guardadas
-se identifican como históricas. Los colores usan estados y aportes registrados;
-las flechas describen el flujo lógico, no tráfico de paquetes medido. No se dibujan
-enlaces P2P ni arquitecturas futuras que el backend todavía no registra.
+Open `http://COORDINATOR_IP:8080` from the trusted network. The monitor is
+unauthenticated and binds to localhost by default. Dashboard HTTP and
+training TCP use separate ports.
 
+## Storage and verification
 
-En vivo, las flechas avanzan en la dirección de los envíos observados y los nodos
-pulsan mientras entrenan o agregan. El servidor conserva las últimas 100 fases con
-su ronda y marca de tiempo: permite visualizar durante 3 segundos operaciones que
-terminan entre consultas del monitor (cada 1,5 s). No se mide cada paquete TCP.
-Las animaciones se detienen en históricos, al terminar, al expirar el heartbeat o
-al perder conexión con el monitor. Se respeta la preferencia de movimiento reducido.
+The coordinator writes `live_status.json` next to its metrics and artifacts.
+Local clients write status files under `.monitor/clients/`. Heartbeats are
+updated every two seconds. A live record without a fresh heartbeat for ten
+seconds becomes stale and its last recorded values remain available.
 
-## Presentación y movimiento
+```powershell
+python -m unittest dashboard.test_dashboard -v
+```
 
-El monitor incluye mini gráficas en las métricas, un mapa con partículas en los
-enlaces activos, el progreso global, las fases registradas de cada ronda y las
-últimas transiciones con su hora. Los bytes enviados y recibidos son acumulados
-de tramas de aplicación hasta la última evaluación registrada, no una tasa de red.
-
-«Modo presentación» amplía el espacio para el experimento y oculta la navegación.
-Para salir pulsa el mismo botón o Escape. «Movimiento activado» permite detener las
-animaciones sin interrumpir el entrenamiento ni la actualización de los valores.
-La preferencia de movimiento reducido del sistema tiene prioridad.
-
-Después de actualizar este código, reinicia el proceso del dashboard para habilitar
-la hoja de estilos local `studio.css`, y recarga el navegador con Ctrl+F5.
+For browser regression checks, install `requirements-dev.txt` and provide
+saved runs for pooled, CenFL, and delegated modes. Run
+`python -m tools.check_dashboard` with Edge or Chromium. On Linux, install
+Chromium through `python -m playwright install chromium` if needed.

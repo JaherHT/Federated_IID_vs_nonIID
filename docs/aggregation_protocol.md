@@ -24,8 +24,9 @@ nonnegative aggregation_seconds. An unsuccessful result carries an error string.
 
 The elected client checks dataset, trained round, unique contributors, tensor
 shapes, finite float32 values and positive counts. The aggregation implementation
-supports weighted mean, coordinate median and coordinate trimmed mean. Probability
-results are row-normalized. The coordinator checks sender connection, job token,
+supports weighted mean, coordinate median, weighted geometric median, and
+coordinate trimmed mean. Probability results are row-normalized. The
+coordinator checks sender connection, job token,
 round, method, exact contributor list/count sum and result shapes/ranges/finite
 values before applying it. It does not recompute the aggregate in delegated mode.
 
