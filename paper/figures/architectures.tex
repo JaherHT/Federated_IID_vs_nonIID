@@ -21,7 +21,7 @@
 
   \node[anchor=west,font=\bfseries\small] at (0,-3.55) {(c) Semidecentralized computation with a coordinator relay};
   \node[stage,fill=blue!5] (localc) at (1.35,-4.35) {Four clients train on disjoint shards};
-  \node[stage,fill=blue!5] (relay) at (5.45,-4.35) {Coordinator\\relays and commits};
+  \node[stage,fill=red!6,draw=red!55!black] (relay) at (5.45,-4.35) {Fixed coordinator\\relays and commits};
   \node[stage] (testc) at (9.55,-4.35) {Held-out test\\on the server};
   \node[stage,fill=teal!10,draw=teal!65!black] (selected) at (5.45,-6.02) {Elected client aggregates};
   \draw[packet] (localc.east) -- node[line label,above]{deltas} (relay.west);

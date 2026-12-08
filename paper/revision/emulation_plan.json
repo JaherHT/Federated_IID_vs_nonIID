@@ -1,0 +1,205 @@
+{
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "rounds": 100,
+  "failure_rates": [
+    0.0,
+    0.05,
+    0.1,
+    0.2
+  ],
+  "profiles": {
+    "homogeneous": [
+      [
+        35,
+        40,
+        15,
+        1.0,
+        1024,
+        40
+      ],
+      [
+        35,
+        40,
+        15,
+        1.0,
+        1024,
+        40
+      ],
+      [
+        35,
+        40,
+        15,
+        1.0,
+        1024,
+        40
+      ],
+      [
+        35,
+        40,
+        15,
+        1.0,
+        1024,
+        40
+      ]
+    ],
+    "aligned": [
+      [
+        18,
+        30,
+        9,
+        2.1,
+        2048,
+        85
+      ],
+      [
+        42,
+        55,
+        22,
+        1.4,
+        1024,
+        48
+      ],
+      [
+        68,
+        68,
+        44,
+        0.8,
+        768,
+        26
+      ],
+      [
+        75,
+        84,
+        70,
+        0.55,
+        512,
+        14
+      ]
+    ],
+    "conflicting": [
+      [
+        12,
+        24,
+        8,
+        0.45,
+        512,
+        15
+      ],
+      [
+        58,
+        44,
+        26,
+        2.1,
+        2048,
+        90
+      ],
+      [
+        48,
+        65,
+        45,
+        1.25,
+        1024,
+        55
+      ],
+      [
+        33,
+        81,
+        15,
+        0.83,
+        512,
+        35
+      ]
+    ]
+  },
+  "weights": {
+    "adaptive": {
+      "cpu_free": 0.3,
+      "ram_free": 0.2,
+      "network": 0.25,
+      "reliability": 0.15,
+      "fairness": 0.1
+    },
+    "no_cpu_free": {
+      "cpu_free": 0.0,
+      "ram_free": 0.28571428571428575,
+      "network": 0.35714285714285715,
+      "reliability": 0.2142857142857143,
+      "fairness": 0.14285714285714288
+    },
+    "no_ram_free": {
+      "cpu_free": 0.37499999999999994,
+      "ram_free": 0.0,
+      "network": 0.3125,
+      "reliability": 0.18749999999999997,
+      "fairness": 0.125
+    },
+    "no_network": {
+      "cpu_free": 0.39999999999999997,
+      "ram_free": 0.26666666666666666,
+      "network": 0.0,
+      "reliability": 0.19999999999999998,
+      "fairness": 0.13333333333333333
+    },
+    "no_reliability": {
+      "cpu_free": 0.35294117647058826,
+      "ram_free": 0.23529411764705885,
+      "network": 0.29411764705882354,
+      "reliability": 0.0,
+      "fairness": 0.11764705882352942
+    },
+    "no_fairness": {
+      "cpu_free": 0.3333333333333333,
+      "ram_free": 0.22222222222222224,
+      "network": 0.2777777777777778,
+      "reliability": 0.16666666666666666,
+      "fairness": 0.0
+    },
+    "only_cpu_free": {
+      "cpu_free": 1.0,
+      "ram_free": 0.0,
+      "network": 0.0,
+      "reliability": 0.0,
+      "fairness": 0.0
+    },
+    "only_network": {
+      "cpu_free": 0.0,
+      "ram_free": 0.0,
+      "network": 1.0,
+      "reliability": 0.0,
+      "fairness": 0.0
+    },
+    "uniform": {
+      "cpu_free": 0.2,
+      "ram_free": 0.2,
+      "network": 0.2,
+      "reliability": 0.2,
+      "fairness": 0.2
+    },
+    "cpu_heavy": {
+      "cpu_free": 0.4615384615384615,
+      "ram_free": 0.15384615384615385,
+      "network": 0.1923076923076923,
+      "reliability": 0.11538461538461538,
+      "fairness": 0.07692307692307693
+    },
+    "rtt_heavy": {
+      "cpu_free": 0.24,
+      "ram_free": 0.16,
+      "network": 0.4,
+      "reliability": 0.12,
+      "fairness": 0.08
+    },
+    "round_robin": null,
+    "lottery": null,
+    "profile_cost": null
+  },
+  "failure_timeout_ms": 250,
+  "payload_bytes_per_update_or_response": 65536,
+  "kind": "discrete_event_model"
+}

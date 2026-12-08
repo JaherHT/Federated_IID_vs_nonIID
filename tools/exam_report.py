@@ -46,10 +46,10 @@ def figures(destination, datasets, lookup):
     for ax, dataset in zip(axes.flat, datasets):
         for method, color in zip(EXAM_METHODS, COLORS):
             points = [lookup.get((dataset, 'centralized', a, method, None)) for a in levels]
-            indexes = [i for i, row in enumerate(points) if row and row['n']==3]
+            indexes = [i for i, row in enumerate(points) if row]
             if indexes:
                 ax.errorbar(indexes, [points[i]['macro_f1_mean'] for i in indexes],
-                            yerr=[points[i]['macro_f1_sd'] for i in indexes], marker='o', lw=1.4,
+                            yerr=[points[i]['macro_f1_sd'] or 0 for i in indexes], marker='o', lw=1.4,
                             capsize=2, label=METHODS[method], color=color)
         ax.set(title=NAMES[dataset], xticks=range(len(levels)), xticklabels=labels, ylabel='Macro F1', ylim=(0, 1))
         ax.grid(axis='y', alpha=.25)
@@ -63,12 +63,12 @@ def figures(destination, datasets, lookup):
     for i, (dataset, color) in enumerate(zip(datasets, COLORS)):
         points = [lookup.get((dataset, 'centralized', .5, 'fedavg', None))]
         points += [lookup.get((dataset, 'delegated', .5, 'fedavg', policy)) for policy in POLICIES]
-        xs = [j+(i-(len(datasets)-1)/2)*.17 for j,row in enumerate(points) if row and row['n']==3]
-        valid = [row for row in points if row and row['n']==3]
+        xs = [j+(i-(len(datasets)-1)/2)*.17 for j,row in enumerate(points) if row]
+        valid = [row for row in points if row]
         for ax, key, scale, label in zip(axes, ('round_seconds','application_bytes'), (1000, 1/2**20),
                                          ('Mean round time (ms)', 'Application traffic (MiB)')):
             ax.bar(xs, [r[key+'_mean']*scale for r in valid], width=.16,
-                   yerr=[r[key+'_sd']*scale for r in valid], capsize=2, color=color, label=NAMES[dataset])
+                   yerr=[(r[key+'_sd'] or 0)*scale for r in valid], capsize=2, color=color, label=NAMES[dataset])
             ax.set(ylabel=label, xticks=range(len(labels)), xticklabels=labels)
             ax.tick_params(axis='x', labelrotation=20, labelsize=8)
             ax.grid(axis='y', alpha=.2)
@@ -81,7 +81,7 @@ def figures(destination, datasets, lookup):
         points = [lookup.get((dataset, 'centralized', a, 'fedavg', None)) for a in levels]
         indexes = [i for i, row in enumerate(points) if row]
         for ax, key, label in zip(axes, ('entropy','js_divergence'), ('Normalized entropy', 'Jensen–Shannon divergence')):
-            ax.errorbar(indexes, [points[i][key+'_mean'] for i in indexes], yerr=[points[i][key+'_sd'] for i in indexes],
+            ax.errorbar(indexes, [points[i][key+'_mean'] for i in indexes], yerr=[points[i][key+'_sd'] or 0 for i in indexes],
                         marker='o', lw=1.4, capsize=2, label=NAMES[dataset], color=color)
             ax.set(ylabel=label, xlabel='Partition or Dirichlet α')
             ax.set_xticks(range(len(levels)), ['IID', '10', '1', '0.5', '0.1'])
@@ -91,14 +91,14 @@ def figures(destination, datasets, lookup):
     plt.close(fig)
 
 
-def trace_figures(study, destination, rows, dataset):
+def trace_figures(study, destination, rows, dataset, seeds):
     """Show observed allocations and learning curves for one documented anchor."""
     runs = [r for r in rows if r['dataset'] == dataset]
     levels = [(None, 'IID'), (.5, 'Dirichlet α = 0.5'), (.1, 'Dirichlet α = 0.1')]
     counts = []
     for alpha, label in levels:
         replica = next((r for r in runs if r['architecture']=='centralized' and r['method']=='fedavg'
-                        and r['seed']==42 and r['alpha']==alpha), None)
+                        and r['seed']==seeds[0] and r['alpha']==alpha), None)
         if replica:
             config = json.loads((study/replica['run']/'server'/'run_config.json').read_text())
             clients = config['config']['experiment']['distributions']
@@ -129,7 +129,7 @@ def trace_figures(study, destination, rows, dataset):
         traditional = architecture == 'traditional'
         replications = [r for r in runs if r['architecture']==architecture and r['policy']==policy
                         and (traditional or (r['alpha']==.5 and r['method']=='fedavg'))]
-        if len(replications) != 3:
+        if len(replications) != len(seeds):
             continue
         by_round = defaultdict(list)
         for replica in replications:
@@ -138,9 +138,9 @@ def trace_figures(study, destination, rows, dataset):
             with filename.open(encoding='utf-8', newline='') as handle:
                 for record in csv.DictReader(handle):
                     by_round[int(record['round'])].append(float(record['accuracy' if traditional else 'test_acc']))
-        steps = sorted(k for k,v in by_round.items() if len(v)==3)
+        steps = sorted(k for k,v in by_round.items() if len(v)==len(seeds))
         averages = [mean(by_round[k]) for k in steps]
-        deviations = [stdev(by_round[k]) for k in steps]
+        deviations = [stdev(by_round[k]) if len(seeds)>1 else 0 for k in steps]
         ax.errorbar(steps, averages, yerr=deviations, label=label, color=color, marker=marker,
                     markersize=6, markerfacecolor='none', linestyle='--' if policy else '-', capsize=3)
     ax.set(xlabel='Pooled epoch or federated round', ylabel='Test accuracy', ylim=(0, 1))
@@ -163,10 +163,11 @@ def export(study, destination):
                      for r in csv.DictReader(handle)]
         row.update(communication_totals(trace))
     datasets = plan['datasets']
-    planned = len(list(conditions(datasets, plan['profile'])))
+    seeds = plan['seeds']
+    planned = len(list(conditions(datasets, plan['profile'], seeds)))
     destination.mkdir(parents=True, exist_ok=True)
     results = summarize(rows)
-    complete = [row for row in results if row['n'] == 3]
+    complete = [row for row in results if row['n'] == len(seeds)]
     lookup = {tuple(row[g] for g in GROUP): row for row in complete}
     # Copy only measured scalar data, independent of local paths or key files.
     save_csv(destination/'replications.csv', rows)
@@ -221,7 +222,7 @@ def export(study, destination):
                                   adaptive['round_seconds_mean']-lottery['round_seconds_mean']))
     table(destination/'changes.tex','lrrr',['Dataset','$\\Delta$ F1 (pp)','$\\Delta$ vs. RR (ms)','$\\Delta$ vs. lottery (ms)'],comparisons)
     anchor = next((row for row in rows if row['dataset']=='fashion_mnist' and row['alpha']==.5 and
-                   row['method']=='fedavg' and row['policy']=='adaptive' and row['seed']==42), None)
+                   row['method']=='fedavg' and row['policy']=='adaptive' and row['seed']==seeds[0]), None)
     if anchor:
         trace = json.loads((study/anchor['run']/'server'/'summary.json').read_text())['aggregation_history']
         decision = next(e for e in trace if e['status']=='completed')
@@ -234,7 +235,7 @@ def export(study, destination):
         score_rows = [['Pending', '--', '--', '--', '--', '--', '--']]
     table(destination/'score.tex', 'lrrrrrr', ['Client','CPU','RAM','RTT','Reliability','Fairness','Score'], score_rows)
     figures(destination,datasets,lookup)
-    trace_figures(study, destination, rows, datasets[0])
+    trace_figures(study, destination, rows, datasets[0], seeds)
     paired = defaultdict(list)
     for row in rows:
         if row['architecture']!='traditional':

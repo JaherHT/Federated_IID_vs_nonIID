@@ -184,6 +184,7 @@ class Server:
             "test_loss", "test_acc", "test_f1_macro", "agg_norm", "dp_sigma", "epsilon_spent",
             "bytes_sent_total", "bytes_received_total",
             "architecture", "aggregator", "selection_policy", "aggregation_method", "aggregation_seconds", "updates_per_mib",
+            "coordinator_thread_cpu_s",
         ]
         self.end_reason = "completed"
         self.monitor = RunMonitor(self.out_dir, role="server", strategy=self.strategy,
@@ -390,6 +391,7 @@ class Server:
             "architecture": self.architecture, "aggregator": self.current_aggregator if r else "",
             "selection_policy": self.selection_policy if self.architecture == "delegated" else "",
             "aggregation_method": self.aggregation_method, "aggregation_seconds": self.aggregation_seconds if r else 0.,
+            "coordinator_thread_cpu_s": time.thread_time() - self.round_cpu_started if r else None,
         }
         traffic = round_traffic(self.metrics_rows[-1], row) if self.metrics_rows else None
         row["updates_per_mib"] = valid_updates_per_mib(updates_ok, sum(traffic)) if traffic else None
@@ -525,6 +527,7 @@ class Server:
             self.accept_one(listener)
         log.info("=== ROUND %d/%d ===", r, self.rounds)
         started = time.time()
+        self.round_cpu_started = time.thread_time()
         self.monitor.update(phase="distributing", round=r, round_started_at=started)
         if self.strategy == "fedavg":
             message = {"type": "ROUND", "round": r, "weights": self._weights_np(),

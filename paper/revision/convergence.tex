@@ -1,0 +1,11 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Mode & Macro F1 & Hits & s to 90\% & MiB to 90\% & Rounds/s & Samples/MiB & CPU s & $J$ \\
+\midrule
+Pooled & 0.926 $\pm$ 0.009 & 5/5 & 0.21 & 0.0 & 4.60 & --- & --- & --- \\
+CenFL & 0.936 $\pm$ 0.003 & 5/5 & 3.04 & 13.2 & 1.51 & 2156 & 10.6 & --- \\
+Round-robin & 0.935 $\pm$ 0.003 & 5/5 & 4.07 & 21.5 & 1.11 & 1331 & 18.8 & 0.998 \\
+Lottery & 0.935 $\pm$ 0.002 & 5/5 & 3.63 & 21.5 & 1.12 & 1331 & 16.6 & 0.946 \\
+Adaptive & 0.937 $\pm$ 0.002 & 5/5 & 3.64 & 21.5 & 0.98 & 1331 & 18.9 & 0.976 \\
+\bottomrule
+\end{tabular}

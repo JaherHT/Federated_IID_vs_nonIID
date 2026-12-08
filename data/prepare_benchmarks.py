@@ -79,7 +79,10 @@ def prepare(name, args):
     public_idx = np.concatenate(public_parts)
     private_idx = np.setdiff1d(np.arange(len(y)), public_idx)
     private_X, private_y = X[private_idx], y[private_idx]
-    folder = args.out / name
+    client_count = getattr(args, "clients", 4)
+    clients = [f"c{i}" for i in range(1, client_count + 1)]
+    dataset_root = args.out if client_count == 4 else args.out / f"clients_{client_count}"
+    folder = dataset_root / name
     folder.mkdir(parents=True, exist_ok=True)
     save(folder / "train.npz", private_X, private_y, private_idx)
     save(folder / "public.npz", X[public_idx], indices=public_idx)
@@ -87,7 +90,7 @@ def prepare(name, args):
     emitted = [folder / name for name in ("train.npz", "public.npz", "test.npz")]
     meta = {**{key: spec[key] for key in ("display_name", "modality", "input_shape", "num_classes", "class_names")},
             "name": name, "train_size": len(private_y), "public_size": len(public_idx), "test_size": len(test_y),
-            "seeds": args.seeds, "alphas": args.alphas, "clients": ["c1","c2","c3","c4"],
+            "seeds": args.seeds, "alphas": args.alphas, "clients": clients,
             "normalization": normalization(private_X, spec["modality"]),
             "preprocessing": "normalization fitted on private training pool only; public excluded from train; official test untouched",
             "public_seed": args.public_seed, "source_urls": source.get("source_urls"),
@@ -95,15 +98,14 @@ def prepare(name, args):
     write_json(folder / "meta.json", meta)
     distributions = {"dataset": name, "display_name": spec["display_name"], "class_names": spec["class_names"],
                      "num_classes": k, "seeds": args.seeds, "alphas": args.alphas,
-                     "clients": ["c1","c2","c3","c4"], "dirichlet": {}, "iid": {}}
-    clients = ["c1", "c2", "c3", "c4"]
+                     "clients": clients, "dirichlet": {}, "iid": {}}
     global_counts = np.bincount(private_y.astype(int), minlength=k)
     for seed in args.seeds:
         seed_key = f"seed_{seed}"
         distributions["dirichlet"][seed_key] = {}
-        scenarios = [("iid", None, np.array_split(np.random.default_rng(seed).permutation(len(private_y)), 4))]
+        scenarios = [("iid", None, np.array_split(np.random.default_rng(seed).permutation(len(private_y)), client_count))]
         for alpha in args.alphas:
-            chunks, _ = dirichlet_partition(private_y, 4, alpha, seed, k, dataset_salt=DATASETS.index(name)+1)
+            chunks, _ = dirichlet_partition(private_y, client_count, alpha, seed, k, dataset_salt=DATASETS.index(name)+1)
             scenarios.append(("non-iid", alpha, chunks))
         for partition, alpha, chunks in scenarios:
             relative = Path("iid") / seed_key if partition == "iid" else Path("dirichlet") / seed_key / f"alpha_{alpha_tag(alpha)}"
@@ -141,6 +143,7 @@ def main():
     parser = argparse.ArgumentParser(description="Preparar los cuatro benchmarks del examen")
     parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
     parser.add_argument("--seeds", nargs="+", type=int, default=[42])
+    parser.add_argument("--clients", type=int, choices=(4, 8, 16), default=4)
     parser.add_argument("--alphas", nargs="+", type=float, default=[10., 1., .5, .1])
     parser.add_argument("--public-seed", type=int, default=2026)
     parser.add_argument("--raw", type=Path, default=ROOT / "data/raw")
@@ -150,15 +153,16 @@ def main():
     if any(alpha <= 0 for alpha in args.alphas) or any(seed < 0 for seed in args.seeds) or args.public_seed < 0:
         parser.error("Alpha debe ser positivo; las semillas no pueden ser negativas")
     results = [prepare(name, args) for name in args.datasets]
+    dataset_root = args.out if args.clients == 4 else args.out / f"clients_{args.clients}"
     inventory = []
     for name in DATASETS:
-        folder = args.out / name
+        folder = dataset_root / name
         if all((folder / f).is_file() for f in ("meta.json", "manifest.json", "train.npz", "public.npz", "test.npz")):
             meta = json.loads((folder / "meta.json").read_text(encoding="utf-8-sig"))
             inventory.append({"dataset": name, "train": meta["train_size"], "public": meta["public_size"],
                               "test": meta["test_size"], "classes": meta["num_classes"],
                               "modality": meta["modality"], "path": str(folder.relative_to(ROOT)) if folder.is_relative_to(ROOT) else str(folder)})
-    write_json(args.out / "benchmark_inventory.json", {"datasets": inventory})
+    write_json(dataset_root / "benchmark_inventory.json", {"datasets": inventory})
     print(json.dumps(results, indent=2), flush=True)
 
 

@@ -1,8 +1,14 @@
-# Federated Learning: IID vs non-IID (Fashion-MNIST)
+# Federated Learning · IID vs. non-IID
 
 **Entrega del examen final:** [reproducción y defensa](EXAMEN_FINAL.md) ·
 [artículo en inglés (PDF)](paper/articulo.pdf) · [proyecto LaTeX y diagramas editables](paper/) ·
-[datos y estadísticas del piloto](paper/results/).
+[datos y estadísticas del piloto](paper/results/) ·
+[respuesta al dictamen y reproducción de la revisión](REVISION.md).
+
+**Revisión del artículo.** Se amplió UCI HAR a 50 rondas con cinco semillas y
+el pool privado y test oficial completos. Los CSV incluyen comparaciones
+pareadas, auditorías de pesos y latencia, fallos por TCP y un estudio modelado
+del score con 4, 8 y 16 clientes. [Evidencia de la revisión](paper/revision/)
 
 **Telemetría en vivo.** La Vista general anima el modelo, los aportes y el encargo de agregación. Entrenamiento muestra accuracy, F1 macro, pérdida, tráfico y tiempos por evaluación. Agregación muestra los intentos, el cliente elegido y las barras de score adaptativo. La métrica propia **AV/MiB** mide los aportes válidos por MiB de tráfico. [Guía del dashboard](dashboard/README.md)
 

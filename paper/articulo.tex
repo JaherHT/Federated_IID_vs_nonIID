@@ -2,21 +2,25 @@
 \usepackage{placeins}
 \usetikzlibrary{arrows.meta}
 \setlength{\headheight}{15pt}
-\renewcommand{\contentleftcolumn}{\leftcolFont Course paper\\Machine Learning\\December 2026}
+\renewcommand{\contentleftcolumn}{}
 \AtBeginDocument{%
-  \fancyhead[L]{\footnotesize Machine Learning Final Project}%
+  \fancyhead[L]{\footnotesize Coordinator-Assisted Federated Learning}%
   \fancyhead[R]{\footnotesize \thepage\ of \pageref*{LastPage}}%
   \fancyfoot[R]{}%
   \renewcommand{\headrulewidth}{0.4pt}%
   \fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0.4pt}%
-    \fancyfoot[L]{\footnotesize Course paper} \fancyfoot[R]{\footnotesize\thepage}}%
+    \fancyfoot[R]{\footnotesize\thepage}}%
+  \hypersetup{pdftitle={Resource-Aware Aggregator Selection in Coordinator-Assisted Federated Learning},%
+    pdfauthor={Darío Pomasqui, Jaher, Rolando and Mayte},%
+    pdfsubject={Experimental study of delegated aggregation, convergence, and failover},%
+    pdfkeywords={federated learning, aggregator selection, Dirichlet, communication efficiency}}%
 }
 \input{results/values.tex}
-\Title{Resource-Aware Aggregator Selection in Semidecentralized Federated Learning under Non-IID Data}
+\Title{Resource-Aware Aggregator Selection in Coordinator-Assisted Federated Learning under Non-IID Data}
 \Author{Darío Pomasqui, Jaher, Rolando and Mayte}
 \AuthorNames{Darío Pomasqui, Jaher, Rolando and Mayte}
-\address{Machine Learning, eighth semester. Instructor: Juan Astudillo.}
-\abstract{We compare pooled training, centralized federated learning, and federated learning with computation delegated to an elected client. The adaptive selector combines available CPU and memory, application round-trip time, recent reliability, and prior assignments. The pilot comprises \RunCount\ runs on Fashion-MNIST, KMNIST, UCI HAR, and MNIST, with three seeds per condition and a common budget of \TrainSize\ training examples and \StudyRounds\ passes per example. It crosses FedAvg, coordinate median, and geometric median with IID and Dirichlet partitions, and three selection policies in delegated mode. We evaluate predictive quality, latency, assignment fairness, and valid updates per MiB. \input{results/observations.tex} A separate disconnect test confirms that a replacement aggregator can finish the interrupted round.}
+\address{Affiliations and correspondence pending author confirmation.}
+\abstract{We study when a resource-aware policy helps choose a training client to aggregate model updates in synchronous federated learning with a fixed coordinator. Evidence includes a four-dataset factorial pilot, 50-pass training on the full private pool and official test set of UCI HAR over five seeds, controlled aggregator faults over TCP, and a separate discrete-event model of heterogeneous devices. In the pilot, 540 paired centralized and delegated final checkpoints coincide exactly, and relay uses 50\% more application traffic on average. On full-pool UCI HAR, final mean macro F1 is 0.937 for adaptive and 0.936 for centralized federation. Adaptive has no demonstrated round-time advantage on the loopback host. The model shows that selecting by utilization and round-trip time can help when those signals track service cost and hurt when they conflict. The coordinator retains round control and can reassign interrupted aggregation using previously accepted deltas. Valid updates per MiB captures the accompanying communication cost.}
 \keyword{federated learning; aggregator selection; Dirichlet partitioning; geometric median; communication efficiency}
 
 \begin{document}
@@ -24,12 +28,16 @@
 \section{Introduction}
 Pooled training places all training examples on one machine. Federated learning keeps examples at their respective clients and exchanges model updates. FedAvg combines those updates in proportion to local sample counts \citep{mcmahan2017}. A fixed coordinator can compute the aggregate, or it can temporarily assign the computation to a client. In a synchronous round with the same accepted updates and aggregation rule, changing the computing node should preserve the model update within numerical tolerance. It can still change communication, runtime, and assignment balance.
 
-We ask how predictive quality varies with data heterogeneity and the aggregation rule, how much traffic delegation adds in the implemented relay architecture, and how round-robin, lottery, and adaptive selection distribute assignments. The study pairs configurations across datasets, partitions, methods, and seeds. A live dashboard shows training, measured traffic, the elected aggregator, and recovery after a disconnect.
+We test three hypotheses. With a matched training budget, delegation should preserve predictive quality under equivalent updates, while adding application bytes through relay. The resource score should reduce job time when its inexpensive measurements track service cost, with weaker performance when absolute capacity and utilization disagree. A live coordinator should recover from a worker failure using the updates it already accepted. Our contribution is an empirical comparison of these operating conditions using an implemented protocol, a reproducible selector model, and a communication-yield measure. A dashboard exposes the score components, election, traffic, and recovery events during training.
 
 \section{Related Work}
 McMahan et al. \citep{mcmahan2017} introduce federated averaging. Hsu et al. \citep{hsu2019} vary label heterogeneity using Dirichlet sampling. Yin et al. \citep{yin2018} analyze robust coordinate-wise aggregation, and Pillutla et al. \citep{pillutla2022} study geometric-median aggregation of federated updates. Their results motivate two alternatives to FedAvg. Our pilot uses ordinary training updates and measures the behavior of these rules under heterogeneous data with four clients.
 
-Nishio and Yonetani \citep{nishio2019} use device resources to select participants for federated training. Here resource measurements inform a separate decision: which participating client computes the aggregate. We use Jain's index \citep{jain1984} to quantify how evenly completed aggregation jobs are assigned.
+Nishio and Yonetani \citep{nishio2019}, TiFL \citep{chai2020}, and Oort \citep{lai2021} use resource availability or observed speed to select training participants. Surveys distinguish performance and resource criteria for participant selection \citep{gouissem2023,kairouz2021}. Here, the election occurs after training updates are accepted and assigns aggregation work from within that group. FedProx and SCAFFOLD address local optimization and drift under heterogeneous data \citep{li2020,karimireddy2020}. They address a different part of the federated round than the placement of aggregation.
+
+Ruggeri et al. \citep{ruggeri2025} formulate per-round placement of a virtualized aggregation function on an edge node using communication and computation costs. Our implementation elects a training client using current telemetry and retains a fixed relay and commit authority. We use a service-cost reference motivated by that placement objective inside the discrete model. DeSCo-FL \citep{desco2025} distributes coordination through smart contracts and storage. The fixed coordinator here enables retries without redistributing accepted deltas to all peers, and its failure still stops the system. Secure aggregation \citep{bonawitz2017} addresses disclosure of individual contributions, which the elected client can inspect in the current relay design.
+
+FedScale \citep{lai2022} benchmarks learning and system performance at scale. FederNet \citep{boiano2026} emulates network and device properties at the system level. Our experiment varies those properties in a discrete cost model and measures the training protocol independently over real loopback TCP. We apply Jain's index \citep{jain1984} to assignments and to modeled device busy time to distinguish allocation from the time spent performing work.
 
 \section{Methodology}
 \subsection{Training architectures}
@@ -42,7 +50,7 @@ Figure~\ref{fig:system} distinguishes where examples reside and where the aggreg
 \label{fig:system}
 \end{figure}
 
-The delegated implementation uses a coordinator relay. If the elected client disconnects mid-job, the coordinator retains the accepted deltas and may assign the same job to another eligible client. A coordinator failure still interrupts the run. Transport encryption protects application frames in transit. The chosen aggregator receives individual updates in order to combine them.
+The fixed coordinator distributes parameters, collects and validates updates, calls the selector, forwards deltas, commits the model, and runs evaluation. It is a single point of failure. The elected client performs aggregation arithmetic, and the coordinator can reassign that computation while retaining accepted deltas. Transport encryption protects application frames in transit. The chosen aggregator can inspect the individual updates.
 
 \subsection{Datasets, partitions, and models}
 MNIST \citep{lecun1998}, Fashion-MNIST \citep{xiao2017}, and KMNIST \citep{clanuwat2018} contain grayscale \(28\times28\) images with ten classes. UCI HAR \citep{anguita2013} contains 561 sensor features and six activity classes. For each image dataset the prepared private pool, public pool, and official test set contain 58,000, 2,000, and 10,000 examples. UCI HAR has 7112, 240, and 2947 examples, respectively. Normalization is fitted on the complete private training pool. The reported experiments use parameter deltas and do not train on the public pool.
@@ -56,7 +64,7 @@ The pilot draws \TrainSize\ private training examples and \TestSize\ test exampl
 \label{fig:models}
 \end{figure}
 
-Figure~\ref{fig:models} describes the models. Runs within a dataset and seed start from the same weights. Adam uses a learning rate of \(10^{-3}\) and batches of at most 64 examples. Its state resets at the beginning of each pooled epoch or federated round. The pilot uses \StudyRounds\ pooled epochs and \StudyRounds\ federated rounds of one local epoch each. The paradigms process the same number of training examples per pass, with differences in minibatch order and step count due to the partition. Pooled training is repeated per dataset and seed, independently of method, policy, or \(\alpha\).
+Figure~\ref{fig:models} describes the models. Runs within a dataset and seed start from the same weights. Adam uses a learning rate of \(10^{-3}\) and batches of at most 64 examples. Its state resets at the beginning of each pooled epoch or federated round. The pilot uses \StudyRounds\ pooled epochs and \StudyRounds\ federated rounds of one local epoch each. The convergence study uses all 7112 private UCI HAR examples and all 2947 test examples, with 50 epochs or rounds. For full-pool Dirichlet partitions the minimum shard size is \(\max(8,\lfloor0.05n/4\rfloor)\). Pooled and federated runs process the same number of examples per pass in complete rounds, with differences in minibatch order and step count due to the partition. Pooled training is repeated per dataset and seed.
 
 \subsection{Aggregation rules}
 Let \(\Delta_k\) denote client \(k\)'s parameter delta, \(n_k\) its sample count, and \(S_t\) the accepted clients in round \(t\). The coordinator adds the aggregate to the current model.
@@ -74,7 +82,15 @@ Round-robin advances through registered IDs, skipping unavailable candidates. Lo
 s_k=0.30(1-u_k/100)+0.20(1-m_k/100)+\frac{0.25}{1+\ell_k/100}
     +0.15r_k+\frac{0.10}{1+q_k}.
 \end{equation}
-Here \(u_k\) and \(m_k\) are host CPU and RAM utilization percentages. \(\ell_k\) is the application probe round-trip time in milliseconds. \(r_k\) is the valid-update fraction over the last 20 available outcomes, and \(q_k\) counts past selections, including failed attempts. The coordinator selects the highest score and breaks ties by client ID. The weights were fixed before the pilot. CPU and memory together account for half the score because the job materializes and combines multiple deltas. The RTT term reaches half its maximum at 100 ms. The remaining terms reward recent success and reduce repeated assignments.
+Here \(u_k,m_k\in[0,100]\) are host CPU and RAM utilization percentages, \(\ell_k\geq0\) is the application probe RTT in milliseconds, \(r_k\in[0,1]\) is the valid-training-update fraction over the last 20 available outcomes, and \(q_k\geq0\) counts past selections including failed attempts. The score lies in \([0,1]\). The coordinator chooses the maximum and breaks ties by client ID. CPU and RAM receive half of the score because the job materializes and combines multiple deltas. The RTT term reaches half its maximum at 100 ms. Weights are fixed heuristics and are varied in the model. With \(n\) candidates, sorting IDs takes \(O(n\log n)\), and the score uses one pass over eligible candidates. Probe and transport costs are separate.
+
+In a cost-based formulation, for eligible clients \(\mathcal E_t\) the decision is
+\begin{equation}
+k^*=\arg\min_{k\in\mathcal E_t}
+  \left(\lambda_T\widehat T_k+\lambda_C\widehat C_k
+       +\lambda_P\widehat P_{\mathrm{fail},k}+\lambda_F F_k\right).
+\end{equation}
+The quantities are normalized estimates of service time, communication cost, failure probability and assignment imbalance, with nonnegative weights summing to one. The running heuristic uses utilization, RTT, update success and selection history as proxies. CPU utilization omits absolute computing capacity, RAM percentage omits available bytes, and RTT omits throughput. Update success gives incomplete evidence of aggregation reliability, and lifetime assignment counts remain sensitive to join time. The model explicitly varies capacity, throughput, and memory pressure to expose these limitations.
 
 \begin{figure}[htbp]
 \centering
@@ -83,15 +99,19 @@ Here \(u_k\) and \(m_k\) are host CPU and RAM utilization percentages. \(\ell_k\
 \label{fig:protocol}
 \end{figure}
 
-Figure~\ref{fig:protocol} shows the sequence of synchronous operations. If a job fails, the coordinator probes the remaining candidates and selects a replacement. The dashboard records each attempt as selected, failed, or completed.
+Figure~\ref{fig:protocol} shows the sequence of synchronous operations. If a job fails, the coordinator probes the remaining candidates using the same accepted deltas and selects a replacement. The dashboard records selection, failure, and completion. The coordinator validates the response token, round, client, method, contributors, sample count, tensor keys, shapes, finite values, and value bounds. A correctly formatted but arithmetically false result can still pass those checks. A run cannot finish a delegated round if no eligible aggregator remains.
 
 \subsection{Experimental design and metrics}
 The federated design crosses four datasets, five partitions, three methods, and four aggregation settings per block: CenFL and three delegated policies. There are 720 federated runs and 12 pooled baselines. The seeds are 42, 43, and 44. We report means and sample standard deviations within conditions. Runs execute sequentially on an Intel Core i7-1255U host with Windows. The coordinator and clients exchange actual encrypted TCP messages over loopback as tasks in one study process. Each client has a separate seed for minibatch order. The measured runs use zero artificial delay between rounds.
 
-We measure accuracy, macro F1, and cross-entropy on the held-out test set. Round time covers distribution, local training, collection, aggregation, and evaluation. Traffic counters sum application frames sent and received by the coordinator through the last evaluation, including encryption and framing. TCP/IP headers and the final completion message fall outside this window. Pooled training reports traffic within the local training loop and excludes the initial cost of pooling. We also report delegated job time, the number of changes between successful aggregators, and Jain's index \(J=(\sum_k a_k)^2/(4\sum_k a_k^2)\), where \(a_k\) counts completed assignments for client \(k\).
+The extended measurement runs FedAvg with \(\alpha=0.5\) across the five modes with seeds 42--46. Mode order is cyclically rotated between seeds. It includes 25 runs, all on the same loopback host. The fault trials use three seeds, three policies and three injected scenarios with 256 training and 512 test examples of UCI HAR. They exercise aggregator disconnection, two consecutive result deadlines, and a framed response with invalid tensors. Each trial has three rounds. The coordinator's response deadline is 0.75 s after sending the request.
+
+We measure accuracy, macro F1, and test cross-entropy. Round time covers distribution, local training, collection, aggregation, and evaluation. Traffic sums coordinator application frames through evaluation, including encryption and framing. TCP/IP headers and the final completion message fall outside this window. In pooled training the initial cost of pooling is excluded. We record round throughput, cumulative round time and bytes to first cross 90\% test accuracy, and samples processed per MiB. The latter counts presentations, including repeated epochs. The threshold is descriptive and can be crossed again after a later regression. Federated training loss is a sample-weighted average of client-reported mean minibatch losses. CPU seconds cover the coordinator's main round thread only. Socket-reader threads, ML library workers, memory and energy are outside this CPU metric.
+
+Assignment fairness is \(J=(\sum_k a_k)^2/(n\sum_k a_k^2)\), with completed jobs \(a_k\) across all \(n\) registered candidates. Modeled busy-time fairness substitutes service and failure time for job counts. For paired contrasts, we resample five matched seed differences 10,000 times, report percentile 95\% intervals, and use Cohen's \(d_z\) with the sample deviation of the paired differences. A constant difference makes \(d_z\) undefined. These intervals summarize seed variation on this host.
 
 \subsection{Proposed metric: valid updates per MiB}
-Let \(v_t\) denote accepted updates in round \(t\) and \(B_t\) cumulative application bytes in both directions at its evaluation. Communication yield for a \(T\)-round run is
+Let \(v_t\) denote accepted updates in round \(t\) and \(B_t\) cumulative application bytes in both directions at its evaluation. We use communication yield as a project metric complementary to learning and runtime:
 \begin{equation}
 \mathrm{VU/MiB}=\frac{2^{20}\sum_{t=1}^{T}v_t}{B_T-B_0}.
 \end{equation}
@@ -101,7 +121,7 @@ For a single round the denominator is \(B_t-B_{t-1}\) and the numerator is \(2^{
 We completed \RunCount\ of \PlannedCount\ runs across \CompleteCount\ conditions, each with three seeds. The supplementary CSVs give all replications and the per-condition means and standard deviations. The figures use logged results from these runs and the separately recorded disconnect demonstration.
 
 \subsection{Partitions and predictive performance}
-Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label distributions and partition diagnostics. Figure~\ref{fig:learning} compares the short pooled and federated learning traces. The federated curves overlap at the plotted scale. Figure~\ref{fig:heterogeneity} reports macro F1 for the three CenFL aggregation rules across datasets and partition settings. Tables~\ref{tab:pilot} and~\ref{tab:cross} show the matched endpoints at \(\alpha=0.5\).
+Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label distributions and partition diagnostics. Figure~\ref{fig:heterogeneity} reports macro F1 for the three CenFL aggregation rules across datasets and partition settings. Table~\ref{tab:cross} shows matched endpoints at \(\alpha=0.5\). Supplementary figures and tables retain the two-pass learning traces and pooled comparison.
 
 \begin{figure}[htbp]
 \centering
@@ -119,24 +139,10 @@ Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label dist
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{results/learning_trace.pdf}
-\caption{Fashion-MNIST test accuracy over two training passes. Federated curves use FedAvg and \(\alpha=0.5\). Markers show the means of three seeds and error bars show one sample standard deviation.}
-\label{fig:learning}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
 \includegraphics[width=\linewidth]{results/heterogeneity.pdf}
 \caption{CenFL macro F1 by dataset, aggregation method, and partition. Error bars show one sample standard deviation over three seeds.}
 \label{fig:heterogeneity}
 \end{figure}
-
-\begin{table}[htbp]
-\centering\small\setlength{\tabcolsep}{3pt}
-\caption{Pooled training and federated FedAvg at \(\alpha=0.5\). Values are mean \(\pm\) sample standard deviation. Pooled traffic is measured inside the local training loop.}
-\label{tab:pilot}
-\input{results/baseline.tex}
-\end{table}
 
 \begin{table}[htbp]
 \centering\small\setlength{\tabcolsep}{2.5pt}
@@ -149,32 +155,13 @@ Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label dist
 \subsection{Communication, assignment, and recovery}
 \input{results/observations.tex}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth]{results/communication.pdf}
-\caption{Round time and application traffic for FedAvg at \(\alpha=0.5\). Error bars show one sample standard deviation over three seeds. Traffic includes application frames through the final evaluation.}
-\label{fig:communication}
-\end{figure}
+For each matched endpoint we compute \(\lVert\theta^{\mathrm{CenFL}}-\theta^{\mathrm{delegated}}\rVert_2\) across all named parameters in double precision and record the maximum absolute coordinate difference. All 540 pilot pairs have zero difference by both measures. The example election in Table~\ref{tab:score} has identical CPU, RAM, reliability and assignment terms across clients, so RTT alone determines its ranking. Two assigned jobs per run restrict Jain's index to 0.25 or 0.50 with four clients.
 
 \begin{table}[htbp]
 \centering\small\setlength{\tabcolsep}{2.5pt}
 \caption{Valid updates per MiB for \(\alpha=0.5\). Each cell summarizes three run-level ratios. The CSV files contain the full factorial comparison.}
 \label{tab:efficiency}
 \input{results/efficiency.tex}
-\end{table}
-
-\begin{table}[htbp]
-\centering\small
-\caption{Fairness, aggregator changes, and delegated job time for FedAvg with \(\alpha=0.5\). With four clients and two rounds, \(J=0.50\) for two different aggregators and \(J=0.25\) for one repeated aggregator.}
-\label{tab:fairness}
-\input{results/fairness.tex}
-\end{table}
-
-\begin{table}[htbp]
-\centering\small
-\caption{Descriptive contrasts of means. The F1 column compares \(\alpha=0.1\) minus \(\alpha=10\) for CenFL with FedAvg. Time columns compare adaptive minus each reference at \(\alpha=0.5\) with FedAvg.}
-\label{tab:changes}
-\input{results/changes.tex}
 \end{table}
 
 \begin{table}[htbp]
@@ -191,20 +178,101 @@ Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label dist
 \label{fig:failover}
 \end{figure}
 
-Figure~\ref{fig:communication} and Table~\ref{tab:efficiency} describe the communication cost of forwarding deltas. Table~\ref{tab:fairness} reports assignment outcomes and Table~\ref{tab:score} exposes the score of one actual election. Figure~\ref{fig:failover} shows that the coordinator committed the first round after a replacement completed the job with the four previously accepted updates. Each subsequent round accepted three updates.
+Table~\ref{tab:efficiency} shows the communication cost of forwarding deltas. In Figure~\ref{fig:failover}, the coordinator commits the first round after a replacement completes the job with the four previously accepted updates. Each subsequent round accepts three updates.
+
+The latency audit includes every completed federated pilot round (Table~\ref{tab:latency} and the supplementary empirical distribution). Two rounds exceed 5 s. A 57.92 s KMNIST round includes a 57.04 s gap from selection to delegation. A 52.33 s Fashion-MNIST round includes a 51.71 s gap from delegation to evaluation. Their longest reported local training times are 0.13 and 0.14 s. Those phase timestamps locate the delays. They do not resolve transport stalls, scheduling pauses, or resource contention because finer-grained traces were unavailable.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Pilot round duration in seconds. Each row contains 360 rounds. IQR is the distance between the 75th and 25th percentiles.}
+\label{tab:latency}
+\input{revision/latency.tex}
+\end{table}
+
+\FloatBarrier
+\section{Full-Pool UCI HAR and Fault Trials}
+\subsection{Learning curves and coordinator cost}
+Figure~\ref{fig:convergence} compares the five modes over 50 passes. Table~\ref{tab:convergence} reports end-of-run macro F1 and first attainment of 90\% accuracy. We distinguish the recorded time spent in rounds from end-to-end deployment time. Raw per-seed time and bytes, per-round cross-entropy, successful-round throughput and role counts appear in the supplement.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.97\linewidth]{revision/convergence.pdf}
+\caption{Full-pool UCI HAR, five seeds, 50 passes per seed. Lines show means at each pass. Time and traffic coordinates are mean accumulated values at that pass. Panel (c) uses client-reported training loss. Panel (e) omits pooled training because local execution traffic excludes initial pooling.}
+\label{fig:convergence}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{UCI HAR at 50 passes. Macro F1 is mean \(\pm\) sample standard deviation. Target cost averages runs reaching 90\%. CPU time is on the coordinator round thread summed over each run. Other columns report seed means.}
+\label{tab:convergence}
+\resizebox{\linewidth}{!}{\input{revision/convergence.tex}}
+\end{table}
+
+\input{revision/checkpoints.tex}
+Each complete federated round accepted all four updates. The long-run audit quantifies model differences directly. Floating-point accumulation follows arrival order, and the training and transport tasks share a process. Identifying the precise source of endpoint variation would require retaining round-level tensors and replaying matched update lists.
+
+Table~\ref{tab:effects} gives paired contrasts. Adaptive uses an average of 1.202 s per round and lottery uses 0.936 s. The paired difference of 0.266 s has a 95\% interval from \(-0.265\) to \(0.939\) s. Round-time intervals also include zero against round-robin and CenFL. Adaptive uses an average of 18.9 coordinator-thread CPU seconds per run, versus 10.6 for CenFL. This metric includes validation, message serialization, election, application of the aggregate, and evaluation on the round thread. It cannot isolate savings in aggregation arithmetic from additional relay work.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Adaptive minus each reference over five matched UCI HAR seeds. Intervals and standardized effect sizes are exploratory.}
+\label{tab:effects}
+\input{revision/effects.tex}
+\end{table}
+
+\subsection{Repeated failure injection}
+Table~\ref{tab:faults} summarizes the targeted failures over encrypted TCP. Recovery time runs from the first attempt's election to the accepted replacement result, including deadlines, subsequent probes, and recomputation. A timeout removes the selected connection and retries the same first-round updates. Subsequent rounds can train with fewer clients. The disconnection occurs after a worker receives its job, and the invalid result exercises tensor validation on a complete frame.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Controlled fault trials. Recovery time is the median over three seeds per scenario and policy. Each recovered first round includes four contributors.}
+\label{tab:faults}
+\input{revision/faults.tex}
+\end{table}
+
+\FloatBarrier
+\section{Modeled Heterogeneous Deployment}
+Each of three resource profiles has either exchangeable candidates, aligned speed indicators, or conflicting absolute capacities and utilization. Candidate counts are 4, 8, and 16. Each of the five seeds generates 100 jobs with common CPU, RAM, RTT and reliability observations across policies. A Bernoulli draw per candidate and job gives the same simulated fault outcome across policies that choose that candidate. Probabilities are 0, 0.05, 0.10 and 0.20. Failure adds a 250 ms modeled deadline and removes that candidate from the current job's attempt list. Each successful service adds observed RTT, transfer of \((n+1)\) 64-KiB payloads at the candidate link rate, compute time \(12/[c_k(1-u_k/100)]\) ms for relative speed \(c_k\), and 60 ms when free RAM falls below 128 MiB. These costs are scenario assumptions, with parameters and noise distributions in the reproduction files.
+
+The study includes round-robin, lottery, the default score, five leave-one-term-out scores with renormalization, CPU-only and RTT-only rules, equal weights, and CPU-heavy and RTT-heavy scores created by doubling the selected weight and renormalizing. A placement-inspired reference picks the smallest modeled service cost among the remaining candidates, with access to absolute capacity and bandwidth. It benchmarks the value of that information in the model. The experiment contains 2520 simulations and holds the learning model outside the simulator.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{revision/emulation.pdf}
+\caption{Discrete-event model, four candidates and 10\% fault probability. Top: five-seed means with sample standard deviation. Bottom: mean change from adaptive for each ablation or weight variant. Lower service time is preferable. These values use the stipulated service model.}
+\label{fig:emulation}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Modeled milliseconds per completed job, averaged over five seeds for four candidates at 10\% fault probability.}
+\label{tab:emulation}
+\input{revision/emulation.tex}
+\end{table}
+
+In the aligned profile, the adaptive score cuts modeled job time relative to round-robin and lottery, with comparable performance to RTT-only. In the conflicting profile, the same rule tends to choose a lightly loaded but slow client, and both simple baselines are faster (Table~\ref{tab:emulation}). Removing CPU or using uniform weights improves modeled service in that profile (Figure~\ref{fig:emulation}). At the illustrated fault rate, the aligned profile yields mean assignment fairness of 0.311 under adaptive and 0.996 under round-robin. The supplement reports busy-time fairness, job completion, recovery time, and outcomes for all candidate counts and probabilities. Its scale figure shows how the modeled overhead of sending individual deltas increases when candidate counts rise.
 
 \FloatBarrier
 \section{Discussion}
-\input{results/analysis.tex}
+The pilot shows a consistent communication penalty for delegation and limited evidence of a speed benefit from the adaptive policy on one host. Relative to CenFL, delegated runs achieved 0.67 times as many accepted updates per MiB across matched pilot blocks. This indicator tracks inverse traffic when update counts are fixed. Samples per MiB also reflects shard sizes, and time and bytes to target reflect learning progress. Assignment and busy-time fairness measure different burdens. Energy and peak memory require device-level instrumentation.
 
-Predictive quality in this synchronous setting depends on which updates are accepted and how they are combined. A scheduler can shift work and change traffic without materially changing the aggregate in a complete round. Extra traffic in the delegated branch includes requests, individual deltas sent to the elected client, and its response. Table~\ref{tab:changes} shows that the timing advantage of adaptive selection did not persist across datasets and baselines. Two assignments per replication only characterize early role allocation.
+The extended study covers one full private dataset and one aggregation rule. Its paired intervals reflect five seeds on a shared machine, and its loopback measurements combine socket handling, host scheduling and local computation. Additional two-round checks accepted all updates at 8 and 16 loopback clients across the four federated settings. They establish that the protocol can run at those counts in this setup. The discrete-event result depends on chosen service costs and synthetic fault draws. TCP trials target specific failures, with no held-out hardware replication. Partial transfers, client reconnection after an aggregation failure, and measured coordinator interruption remain separate evaluation cases. In the implemented control path, coordinator interruption halts progress.
 
-The small pool and short training horizon characterize startup behavior. A smaller Dirichlet parameter changes label imbalance and can also change shard sizes, which affects the sample-weighted methods. Loopback does not reproduce differences in LAN latency, CPU load, or memory across machines. Repeating the design with complete datasets, separate machines, longer runs, and repeated disconnects would help assess whether the adaptive score brings an operational benefit.
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/proposed_testbed.tex}}
+\caption{Proposed physical testbed. Clients share a LAN with a coordinator. CPU load, RAM quota, throughput and RTT would be varied independently, with telemetry and power measured per device.}
+\label{fig:testbed}
+\end{figure}
+
+Figure~\ref{fig:testbed} defines a path to physical validation. Match partitions and model budgets across policies, randomize condition order, and rotate profiles among device IDs. Measure total coordinator CPU and peak RSS, per-device aggregation and probe costs, and joules per completed round with an external meter. Replicate on full image datasets, run 100 real rounds, and increase counts to 8 and 16 separate clients. Compare relay with direct update delivery under identical accepted updates, and preserve traces for disconnects during transfer, reconnection, and loss of the coordinator.
 
 \section{Conclusions}
-The implementation supports matched comparisons of pooled training, centralized federation, and client-side aggregation with a coordinator relay. Valid updates per MiB makes the communication cost of delegation visible alongside accuracy, macro F1, and time. Under the pilot conditions, delegation used more application traffic for the same accepted updates. The disconnect demonstration showed that a replacement could complete the same round.
+The coordinator-assisted architecture can preserve the round's accepted updates through aggregator failure and supports live inspection of the election. Relay adds application traffic even when final checkpoints match in the pilot. The discrete model shows that resource-aware selection can help when telemetry tracks absolute service cost and can harm job time when those signals conflict. The full-pool experiment and modeled sensitivity narrow the next question to whether measured CPU, memory and network differences compensate for relay overhead on separate machines.
 
-\dataavailability{The code and reproduction commands are available at \url{https://github.com/JaherHT/Federated_IID_vs_nonIID}. The LaTeX project includes the experimental plan, per-run and per-condition results, and the recorded failover trace under \texttt{results/}. Public dataset sources and reported seeds support partition reconstruction.}
+\funding{Funding declaration pending author confirmation.}
+\dataavailability{Code, configurations, and reproduction commands are archived at tag \texttt{exam-review-v1} of \url{https://github.com/JaherHT/Federated_IID_vs_nonIID}. The LaTeX project contains pilot and revision CSVs, seeds, plots, and model-audit results under \texttt{results/} and \texttt{revision/}. Raw checkpoints can be reconstructed with the reported commands and public datasets.}
+\conflictsofinterest{Declaration pending author confirmation.}
 
 \reftitle{References}
 \begin{thebibliography}{999}
@@ -213,6 +281,17 @@ The implementation supports matched comparisons of pooled training, centralized 
 \bibitem{yin2018} Yin, D.; Chen, Y.; Kannan, R.; Bartlett, P. Byzantine-Robust Distributed Learning: Towards Optimal Statistical Rates. \textit{Proc. ICML}, PMLR \textbf{2018}, \textit{80}, 5650--5659. \url{https://proceedings.mlr.press/v80/yin18a.html}.
 \bibitem{pillutla2022} Pillutla, K.; Kakade, S.M.; Harchaoui, Z. Robust Aggregation for Federated Learning. \textit{IEEE Trans. Signal Process.} \textbf{2022}, \textit{70}, 1142--1154. \url{https://doi.org/10.1109/TSP.2022.3153135}.
 \bibitem{nishio2019} Nishio, T.; Yonetani, R. Client Selection for Federated Learning with Heterogeneous Resources in Mobile Edge. \textit{Proc. ICC} \textbf{2019}, 1--7. \url{https://doi.org/10.1109/ICC.2019.8761315}.
+\bibitem{chai2020} Chai, Z.; Ali, A.; Zawad, S.; Truex, S.; Anwar, A.; Baracaldo, N.; Zhou, Y.; Ludwig, H.; Yan, F.; Cheng, Y. TiFL: A Tier-based Federated Learning System. \textit{Proc. HPDC} \textbf{2020}, 125--136. \url{https://doi.org/10.1145/3369583.3392686}.
+\bibitem{lai2021} Lai, F.; Zhu, X.; Madhyastha, H.V.; Chowdhury, M. Oort: Efficient Federated Learning via Guided Participant Selection. \textit{Proc. USENIX OSDI} \textbf{2021}, 19--35. \url{https://www.usenix.org/conference/osdi21/presentation/lai}.
+\bibitem{gouissem2023} Gouissem, A.; Chkirbene, Z.; Hamila, R. A Comprehensive Survey on Client Selections in Federated Learning. \textit{arXiv} \textbf{2023}, arXiv:2311.06801. \url{https://arxiv.org/abs/2311.06801}.
+\bibitem{kairouz2021} Kairouz, P.; McMahan, H.B.; Avent, B.; Bellet, A.; Bennis, M.; Bhagoji, A.N.; et al. Advances and Open Problems in Federated Learning. \textit{Found. Trends Mach. Learn.} \textbf{2021}, \textit{14}, 1--210. \url{https://doi.org/10.1561/2200000083}.
+\bibitem{li2020} Li, T.; Sahu, A.K.; Zaheer, M.; Sanjabi, M.; Talwalkar, A.; Smith, V. Federated Optimization in Heterogeneous Networks. \textit{Proc. MLSys} \textbf{2020}, \textit{2}, 429--450. \url{https://proceedings.mlsys.org/paper/2020/hash/1f5fe83998a09396ebe6477d9475ba0c-Abstract.html}.
+\bibitem{karimireddy2020} Karimireddy, S.P.; Kale, S.; Mohri, M.; Reddi, S.; Stich, S.; Suresh, A.T. SCAFFOLD: Stochastic Controlled Averaging for Federated Learning. \textit{Proc. ICML}, PMLR \textbf{2020}, \textit{119}, 5132--5143. \url{https://proceedings.mlr.press/v119/karimireddy20a.html}.
+\bibitem{ruggeri2025} Ruggeri, G.; Amadeo, M.; Campolo, C.; Molinaro, A. Optimal Placement of the Virtualized Federated Learning Aggregation Function at the Edge. \textit{IEEE Trans. Netw. Serv. Manag.} \textbf{2025}, \textit{22}, 2580--2594. \url{https://doi.org/10.1109/TNSM.2025.3551257}.
+\bibitem{desco2025} Ferretti, S.; Cassano, L.; Cialone, G.; D'Abramo, J.; Imboccioli, F. Decentralized Coordination for Resilient Federated Learning: A Blockchain-Based Approach with Smart Contracts and Decentralized Storage. \textit{Comput. Commun.} \textbf{2025}, \textit{236}, 108112. \url{https://doi.org/10.1016/j.comcom.2025.108112}.
+\bibitem{bonawitz2017} Bonawitz, K.; Ivanov, V.; Kreuter, B.; Marcedone, A.; McMahan, H.B.; Patel, S.; Ramage, D.; Segal, A.; Seth, K. Practical Secure Aggregation for Privacy-Preserving Machine Learning. \textit{Proc. ACM CCS} \textbf{2017}, 1175--1191. \url{https://doi.org/10.1145/3133956.3133982}.
+\bibitem{lai2022} Lai, F.; Dai, Y.; Singapuram, S.; Liu, J.; Zhu, X.; Madhyastha, H.V.; Chowdhury, M. FedScale: Benchmarking Model and System Performance of Federated Learning at Scale. \textit{Proc. ICML}, PMLR \textbf{2022}, \textit{162}, 11814--11827. \url{https://proceedings.mlr.press/v162/lai22a.html}.
+\bibitem{boiano2026} Boiano, A.; Avanzini, M.; Brambilla, M.; Nicoli, M.; Redondi, A.E.C. FederNet: A Network and Device-Aware Emulation Platform for Federated Learning Benchmarking. \textit{Comput. Netw.} \textbf{2026}, \textit{277}, 111995. \url{https://doi.org/10.1016/j.comnet.2026.111995}.
 \bibitem{jain1984} Jain, R.; Chiu, D.M.; Hawe, W.R. \textit{A Quantitative Measure of Fairness and Discrimination for Resource Allocation in Shared Computer Systems}. DEC Research Report TR-301, 1984. \url{https://arxiv.org/abs/cs/9809099}.
 \bibitem{lecun1998} LeCun, Y.; Bottou, L.; Bengio, Y.; Haffner, P. Gradient-Based Learning Applied to Document Recognition. \textit{Proc. IEEE} \textbf{1998}, \textit{86}, 2278--2324. \url{https://doi.org/10.1109/5.726791}.
 \bibitem{xiao2017} Xiao, H.; Rasul, K.; Vollgraf, R. Fashion-MNIST: A Novel Image Dataset for Benchmarking Machine Learning Algorithms. \textit{arXiv} \textbf{2017}, arXiv:1708.07747. \url{https://arxiv.org/abs/1708.07747}.

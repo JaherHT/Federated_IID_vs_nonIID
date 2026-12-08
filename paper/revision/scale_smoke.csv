@@ -1,0 +1,11 @@
+dataset,seed,rounds,train_samples,test_samples,architecture,policy,accuracy,application_bytes,federated_client_count,min_updates_per_round
+uci_har,42,2,256,512,traditional,,0.625,0,,
+uci_har,42,2,256,512,centralized,,0.44921875,9916980,8,8
+uci_har,42,2,256,512,delegated,round_robin,0.44921875,13577648,8,8
+uci_har,42,2,256,512,delegated,lottery,0.44921875,13577152,8,8
+uci_har,42,2,256,512,delegated,adaptive,0.44921875,13578204,8,8
+uci_har,42,2,256,512,traditional,,0.625,0,,
+uci_har,42,2,256,512,centralized,,0.44921875,19720932,16,16
+uci_har,42,2,256,512,delegated,round_robin,0.44921875,26248320,16,16
+uci_har,42,2,256,512,delegated,lottery,0.44921875,26248344,16,16
+uci_har,42,2,256,512,delegated,adaptive,0.44921875,26248412,16,16

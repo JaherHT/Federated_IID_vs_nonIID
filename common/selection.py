@@ -6,13 +6,18 @@ SCORE_WEIGHTS = {"cpu_free": .30, "ram_free": .20, "network": .25, "reliability"
 
 
 class AggregatorSelector:
-    def __init__(self, client_ids, seed=42):
+    def __init__(self, client_ids, seed=42, *, weights=None):
         ids = list(client_ids)
         if len(ids) != len(set(ids)) or any(not isinstance(cid, str) or not cid for cid in ids):
             raise ValueError("Client ids must be unique nonempty strings")
         self.client_ids = sorted(ids)
         self.random = random.Random(seed)
         self.selection_count = dict.fromkeys(ids, 0)
+        self.weights = dict(SCORE_WEIGHTS if weights is None else weights)
+        if (set(self.weights) != set(SCORE_WEIGHTS)
+                or any(not math.isfinite(w) or w < 0 for w in self.weights.values())
+                or not math.isclose(sum(self.weights.values()), 1.0)):
+            raise ValueError("Score weights must be nonnegative and sum to one")
         self.rr_index = 0
         self.last_decision = {}
 
@@ -84,7 +89,7 @@ class AggregatorSelector:
         factors = {"cpu_free": 1-values["cpu"]/100, "ram_free": 1-values["ram"]/100,
                    "network": 1/(1+values["latency_ms"]/100), "reliability": values["reliability"],
                    "fairness": 1/(1+self.selection_count[client["id"]])}
-        return {name: weight*factors[name] for name, weight in SCORE_WEIGHTS.items()}
+        return {name: self.weights[name]*factors[name] for name in SCORE_WEIGHTS}
 
     def score(self, client):
         return sum(self.score_terms(client).values())

@@ -1,4 +1,5 @@
 """Verify prepared samples, split coverage and manifests for all four benchmarks."""
+import argparse
 import hashlib
 import json
 from datetime import datetime
@@ -11,9 +12,16 @@ DATASETS=("fashion_mnist","kmnist","uci_har","mnist")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--clients', type=int, choices=(4, 8, 16), default=4)
+    parser.add_argument('--datasets', nargs='+', choices=DATASETS, default=DATASETS)
+    args = parser.parse_args()
+    base = ROOT/'data/processed'
+    if args.clients != 4:
+        base /= f'clients_{args.clients}'
     results=[]
-    for name in DATASETS:
-        folder=ROOT/'data/processed'/name
+    for name in args.datasets:
+        folder=base/name
         meta=json.loads((folder/'meta.json').read_text())
         manifest=json.loads((folder/'manifest.json').read_text())
         for relative,expected in manifest['files'].items():
@@ -37,8 +45,8 @@ def main():
             scenarios.extend(Path('dirichlet')/f'seed_{seed}'/f'alpha_{alpha:g}' for alpha in manifest['alphas'])
         for scenario in scenarios:
             seen=[]
-            for i in range(1,5):
-                with np.load(folder/scenario/f'c{i}.npz') as data:
+            for cid in meta['clients']:
+                with np.load(folder/scenario/f'{cid}.npz') as data:
                     indices=data['idx']
                     positions=np.searchsorted(train_idx,indices)
                     assert np.array_equal(train_idx[positions],indices)
@@ -51,7 +59,7 @@ def main():
                 'test':meta['test_size'],'partition_scenarios':len(scenarios),'verified_hashes':len(manifest['files'])}
         results.append(result)
         print(json.dumps(result),flush=True)
-    out=ROOT/'runs'/f'preprocessing_audit_{datetime.now():%Y%m%d_%H%M%S}.json'
+    out=ROOT/'runs'/f'preprocessing_audit_n{args.clients}_{datetime.now():%Y%m%d_%H%M%S}.json'
     out.write_text(json.dumps(results,indent=2))
     print(f'RESULT: PASS | {out}',flush=True)
 

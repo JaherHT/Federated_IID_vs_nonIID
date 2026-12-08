@@ -76,22 +76,22 @@ def prepare_pool(source, target, train_limit, test_limit):
     return meta
 
 
-def prepare_partition(dataset, pool, seed, alpha, classes):
+def prepare_partition(dataset, pool, seed, alpha, classes, *, client_ids=CLIENT_IDS):
     split = pool / f'seed{seed}_' / ('iid' if alpha is None else f'alpha{alpha:g}')
     split.mkdir(parents=True, exist_ok=True)
     with np.load(pool / 'train.npz') as data:
         x, y, idx = data['X'], data['y'], data['idx']
     if alpha is None:
-        shards = np.array_split(np.random.default_rng(seed).permutation(len(y)), len(CLIENT_IDS))
+        shards = np.array_split(np.random.default_rng(seed).permutation(len(y)), len(client_ids))
     else:
-        shards, _ = dirichlet_partition(y, len(CLIENT_IDS), alpha, seed, classes,
+        shards, _ = dirichlet_partition(y, len(client_ids), alpha, seed, classes,
                                         dataset_salt=DATASETS.index(dataset)+1,
-                                        min_samples=max(8, int(.05 * len(y) / len(CLIENT_IDS))))
+                                        min_samples=max(8, int(.05 * len(y) / len(client_ids))))
     if not np.array_equal(np.sort(np.concatenate(shards)), np.arange(len(y))):
         raise RuntimeError('Partición incompleta o con duplicados')
     distribution = {}
     population = np.bincount(y, minlength=classes)
-    for client, indices in zip(CLIENT_IDS, shards):
+    for client, indices in zip(client_ids, shards):
         np.savez(split / f'{client}.npz', X=x[indices], y=y[indices], idx=idx[indices])
         counts = np.bincount(y[indices], minlength=classes)
         distribution[client] = {'counts': class_counts(y[indices], classes), 'total': len(indices),
@@ -165,7 +165,8 @@ def run_client(client, server):
         client.monitor.close(reason)
 
 
-def federated(dataset, pool, split, distribution, meta, arch, condition, args, output, key, pool_hash):
+def federated(dataset, pool, split, distribution, meta, arch, condition, args, output, key, pool_hash,
+              *, client_factory=Client, aggregation_timeout=15, require_all=True, client_ids=CLIENT_IDS):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -174,9 +175,10 @@ def federated(dataset, pool, split, distribution, meta, arch, condition, args, o
     encryption = {'enabled': True, 'key_file': str(key)}
     server = Server({'dataset': dataset, 'seed': seed, 'strategy': 'fedavg',
                      'architecture': condition['architecture'],
-                     'aggregation': {'method': condition['method'], 'policy': condition['policy'] or 'adaptive'},
-                     'rounds': args.rounds, 'expected_clients': len(CLIENT_IDS),
-                     'expected_client_ids': list(CLIENT_IDS), 'min_clients': len(CLIENT_IDS),
+                     'aggregation': {'method': condition['method'], 'policy': condition['policy'] or 'adaptive',
+                                     'timeout_s': aggregation_timeout},
+                     'rounds': args.rounds, 'expected_clients': len(client_ids),
+                     'expected_client_ids': list(client_ids), 'min_clients': len(client_ids),
                      'start_timeout_s': 20, 'wait_all': True, 'round_timeout_s': 90,
                      'network': {'host': '127.0.0.1', 'port': port},
                      'training': TRAINING, 'model': {'architecture': arch}, 'encryption': encryption,
@@ -185,8 +187,8 @@ def federated(dataset, pool, split, distribution, meta, arch, condition, args, o
                      'experiment': {'partition': partition, 'alpha': alpha, 'seed': seed,
                                     'pool_sha256': pool_hash, 'distributions': distribution}})
     clients = []
-    for offset, cid in enumerate(CLIENT_IDS, 1):
-        client = Client({'client_id': cid, 'server_host': '127.0.0.1', 'server_port': port,
+    for offset, cid in enumerate(client_ids, 1):
+        client = client_factory({'client_id': cid, 'server_host': '127.0.0.1', 'server_port': port,
                          'architecture': arch, 'dataset': dataset, 'partition': partition, 'seed': seed+offset,
                          'shard_file': str(split/f'{cid}.npz'), 'public_file': str(pool/'public.npz'),
                          'encryption': encryption, 'out_dir': str(output/'clients'/cid)}, configure_logging=False)
@@ -197,7 +199,7 @@ def federated(dataset, pool, split, distribution, meta, arch, condition, args, o
     old_handlers, old_level = logger.handlers[:], logger.level
     started = time.perf_counter()
     try:
-        with ThreadPoolExecutor(max_workers=5) as workers:
+        with ThreadPoolExecutor(max_workers=len(client_ids) + 1) as workers:
             coordinator = workers.submit(server.run)
             tasks = [workers.submit(run_client, client, server) for client in clients]
             coordinator.result()
@@ -211,17 +213,18 @@ def federated(dataset, pool, split, distribution, meta, arch, condition, args, o
         logger.setLevel(old_level)
     duration = time.perf_counter()-started
     rows = server.metrics_rows[1:]
-    if len(rows) != args.rounds or any(r['updates_ok'] != len(CLIENT_IDS) for r in rows):
+    min_updates = len(client_ids) if require_all else 1
+    if len(rows) != args.rounds or any(r['updates_ok'] < min_updates for r in rows):
         raise RuntimeError('Faltan rondas o aportes en una condición controlada')
     last = rows[-1]
     history = server.aggregation_history
     chosen = [e['selected'] for e in history if e['status'] == 'completed']
     delegated = condition['architecture'] == 'delegated'
-    if delegated and (len(chosen) != args.rounds or any(cid not in CLIENT_IDS for cid in chosen)):
+    if delegated and (len(chosen) != args.rounds or any(cid not in client_ids for cid in chosen)):
         raise RuntimeError('Cada ronda delegada requiere un cálculo confirmado de un cliente')
     if not delegated and (history or any(r['aggregator'] != 'server' for r in rows)):
         raise RuntimeError('Agregador inválido en CenFL')
-    roles = [chosen.count(cid) for cid in CLIENT_IDS]
+    roles = [chosen.count(cid) for cid in client_ids]
     return {**quality(server.model, pool/'test.npz', meta['num_classes']),
             **communication_totals(server.metrics_rows),
             'round_seconds': mean(r['wall_s'] for r in rows), 'study_seconds': duration,
@@ -252,12 +255,20 @@ def summarize(rows):
     return summary
 
 
-def conditions(datasets, profile):
-    for dataset, seed in product(datasets, SEEDS):
+def conditions(datasets, profile, seeds=SEEDS):
+    if profile == 'convergence':
+        policies = [('traditional', None), ('centralized', None), *[('delegated', p) for p in POLICIES]]
+        for dataset, seed in product(datasets, seeds):
+            offset = seeds.index(seed) % len(policies)
+            for architecture, policy in policies[offset:] + policies[:offset]:
+                alpha, method = (None, None) if architecture == 'traditional' else (.5, 'fedavg')
+                yield dataset, seed, architecture, alpha, method, policy
+        return
+    for dataset, seed in product(datasets, seeds):
         yield (dataset, seed, 'traditional', None, None, None)
     for alpha in PARTITIONS:
         methods = EXAM_METHODS if profile == 'full' or alpha == .5 else ('fedavg',)
-        for dataset, method, seed in product(datasets, methods, SEEDS):
+        for dataset, method, seed in product(datasets, methods, seeds):
             yield (dataset, seed, 'centralized', alpha, method, None)
             for policy in POLICIES:
                 yield (dataset, seed, 'delegated', alpha, method, policy)
@@ -269,8 +280,11 @@ def execute(args):
     torch.use_deterministic_algorithms(True)
     args.output.mkdir(parents=True, exist_ok=True)
     plan = {'profile': args.profile, 'rounds': args.rounds, 'train_limit': args.train_limit, 'test_limit': args.test_limit,
-            'datasets': args.datasets, 'seeds': SEEDS, 'threads': args.threads, 'training': TRAINING,
+            'datasets': args.datasets, 'seeds': args.seeds, 'threads': args.threads, 'training': TRAINING,
             'platform': platform.platform(), 'torch': torch.__version__, 'numpy': np.__version__}
+    client_ids = tuple(f'c{i}' for i in range(1, args.clients + 1))
+    if args.clients != len(CLIENT_IDS):
+        plan['clients'] = args.clients
     plan_path = args.output/'plan.json'
     if plan_path.exists() and json.loads(plan_path.read_text()) != json.loads(json.dumps(plan)):
         raise ValueError('El plan no coincide con los resultados existentes. Usa otro directorio.')
@@ -279,7 +293,7 @@ def execute(args):
     if not key.exists():
         key.write_bytes(Fernet.generate_key())
     pools, partitions, rows = {}, {}, []
-    matrix = list(conditions(args.datasets, args.profile))
+    matrix = list(conditions(args.datasets, args.profile, args.seeds))
     print(f'Matriz de {len(matrix)} ejecuciones en {args.output}', flush=True)
     for index, (dataset, seed, architecture, alpha, method, policy) in enumerate(matrix, 1):
         spec = dict(zip(('dataset','seed','architecture','alpha','method','policy'), (dataset,seed,architecture,alpha,method,policy)))
@@ -302,9 +316,11 @@ def execute(args):
         else:
             partition_key = (dataset, seed, alpha)
             if partition_key not in partitions:
-                partitions[partition_key] = prepare_partition(dataset, pool, seed, alpha, meta['num_classes'])
+                partitions[partition_key] = prepare_partition(dataset, pool, seed, alpha, meta['num_classes'],
+                                                             client_ids=client_ids)
             split, distribution = partitions[partition_key]
-            values = federated(dataset, pool, split, distribution, meta, arch, spec, args, output, key, pool_hash)
+            values = federated(dataset, pool, split, distribution, meta, arch, spec, args, output, key, pool_hash,
+                               client_ids=client_ids)
         row = {**spec, **sizes, 'rounds': args.rounds, 'model': arch, 'pool_sha256': pool_hash,
                'run': output.relative_to(args.output).as_posix(), **values}
         write_json(result_path, row)
@@ -320,16 +336,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--datasets', nargs='+', choices=DATASETS, default=list(DATASETS))
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--profile', choices=('pilot', 'full'), default='full')
+    parser.add_argument('--profile', choices=('pilot', 'full', 'convergence'), default='full')
+    parser.add_argument('--seeds', nargs='+', type=int, default=list(SEEDS))
+    parser.add_argument('--clients', type=int, choices=(4, 8, 16), default=4)
     parser.add_argument('--rounds', type=int, default=4)
     parser.add_argument('--train-limit', type=int, default=0, help='0 usa todo el pool privado')
     parser.add_argument('--test-limit', type=int, default=0, help='0 usa todo el test oficial')
     parser.add_argument('--threads', type=int, default=1)
     args = parser.parse_args()
-    if min(args.rounds, args.threads) < 1 or args.train_limit < 0 or 0 < args.train_limit < 64 or args.test_limit < 0:
-        parser.error('Indica rondas e hilos positivos y al menos 64 muestras de entrenamiento, o 0 para el pool completo')
+    min_train = args.clients * 8
+    if min(args.rounds, args.threads) < 1 or args.train_limit < 0 or 0 < args.train_limit < min_train or args.test_limit < 0:
+        parser.error(f'Indica rondas e hilos positivos y al menos {min_train} muestras de entrenamiento, o 0 para el pool completo')
     if len(set(args.datasets)) != len(args.datasets):
         parser.error('Los datasets no se pueden repetir')
+    if min(args.seeds) < 0 or len(set(args.seeds)) != len(args.seeds):
+        parser.error('Las semillas deben ser distintas y no negativas')
     args.output = args.output.resolve()
     execute(args)
 

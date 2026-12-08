@@ -1,0 +1,16 @@
+dataset,seed,alpha,method,policy,endpoint_l2,endpoint_max_abs,exact
+uci_har,42,0.5,fedavg,round_robin,0.0,0.0,True
+uci_har,42,0.5,fedavg,lottery,3.4254148095856247,0.16036893799901009,False
+uci_har,42,0.5,fedavg,adaptive,0.0,0.0,True
+uci_har,43,0.5,fedavg,round_robin,3.8004603296597335,0.18595343828201294,False
+uci_har,43,0.5,fedavg,lottery,0.6685937652312314,0.017978772521018982,False
+uci_har,43,0.5,fedavg,adaptive,3.7677555410037242,0.18643534928560257,False
+uci_har,44,0.5,fedavg,round_robin,3.1681212307481297,0.15500043332576752,False
+uci_har,44,0.5,fedavg,lottery,0.0,0.0,True
+uci_har,44,0.5,fedavg,adaptive,0.0,0.0,True
+uci_har,45,0.5,fedavg,lottery,0.0,0.0,True
+uci_har,45,0.5,fedavg,adaptive,0.0,0.0,True
+uci_har,45,0.5,fedavg,round_robin,0.0,0.0,True
+uci_har,46,0.5,fedavg,adaptive,3.0119790186632835,0.0959334522485733,False
+uci_har,46,0.5,fedavg,round_robin,0.0,0.0,True
+uci_har,46,0.5,fedavg,lottery,3.0119790186632835,0.0959334522485733,False

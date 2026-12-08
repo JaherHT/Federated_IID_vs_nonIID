@@ -1,0 +1,3 @@
+run,round,round_s,longest_logged_gap_s,from_phase,to_phase,max_reported_local_training_s
+kmnist/delegated_a1_median_round_robin_s42,1,57.92,57.03700590133667,selecting_aggregator,delegating,0.13
+fashion_mnist/delegated_a10_geometric_median_adaptive_s44,2,52.33,51.70973324775696,delegating,evaluating,0.14

@@ -1,6 +1,6 @@
 # Reproducción y defensa del examen
 
-Cada ejecución usa un dataset. Los cuatro clientes se mantienen en todos los experimentos federados. El coordinador fijo de CenFL calcula la agregación. En el modo semidescentralizado un cliente elegido la calcula y el coordinador retransmite y evalúa. Si el agregador cae, otro cliente puede completar la misma ronda con los aportes válidos recibidos. La caída del coordinador requiere reiniciar el experimento.
+Cada ejecución usa un dataset. El piloto y la comparación de convergencia usan cuatro clientes. El coordinador fijo de CenFL calcula la agregación. En el modo semidescentralizado un cliente elegido la calcula y el coordinador retransmite y evalúa. Si el agregador cae, otro cliente puede completar la misma ronda con los aportes válidos recibidos. La caída del coordinador requiere reiniciar el experimento.
 
 ## Preparación y demostración
 
@@ -61,6 +61,11 @@ Cada corrida federada usa cuatro clientes y un coordinador reales por TCP de loo
 
 Para defender la métrica, abre **Entrenamiento → Aportes válidos por MiB**. Describe el numerador, que cuenta aportes aceptados, y el denominador, que suma tráfico de aplicación medido después de la evaluación inicial. El valor acumulado divide los totales. En el piloto, el AV/MiB de la delegación fue 0,67 veces el de CenFL en promedio por bloque emparejado. [Tabla por condición](paper/results/conditions.csv)
 
-Quedan como ampliaciones las mediciones sostenidas con el pool completo y la evaluación de tiempos en varios equipos físicos. El artículo utiliza los nombres disponibles en el informe previo del equipo.
+La revisión añade 25 corridas con UCI HAR completo, cinco semillas y 50 pases,
+fallos controlados por TCP y un análisis de sensibilidad del score sobre un
+modelo de recursos. Consulta las [corridas, comandos y plan LAN](REVISION.md)
+para reproducir la evidencia. Quedan pendientes la validación en equipos
+físicos y las corridas largas en los datasets de imágenes. El artículo utiliza
+los nombres disponibles en el informe previo del equipo.
 
 La [fuente LaTeX](paper/articulo.tex), el [PDF](paper/articulo.pdf) y los [resultados](paper/results/) incluyen métodos, score, datos y límites. La carpeta `paper/Definitions/` contiene los archivos de la [plantilla oficial MDPI](https://www.mdpi.com/authors/latex). En `paper/` ejecuta dos veces `pdflatex -interaction=nonstopmode -halt-on-error articulo.tex` para actualizar referencias.

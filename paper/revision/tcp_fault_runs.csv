@@ -1,0 +1,28 @@
+scenario,policy,seed,rounds_completed,failed_attempts,first_aggregator,replacement,recovery_s,failure_reasons,round1_contributors,later_contributors,application_bytes
+disconnect,round_robin,42,3,1,c1,c2,0.31359004974365234,selected client disconnected,4,3,11603932
+disconnect,lottery,42,3,1,c1,c2,0.2943685054779053,selected client disconnected,4,3,11603860
+disconnect,adaptive,42,3,1,c3,c4,0.3195986747741699,selected client disconnected,4,3,11597916
+two_timeouts,round_robin,42,3,2,c1,c3,2.8208367824554443,aggregation response timed out | aggregation response timed out,4,2,10883284
+two_timeouts,lottery,42,3,2,c1,c4,2.746124029159546,aggregation response timed out | aggregation response timed out,4,2,10883796
+two_timeouts,adaptive,42,3,2,c3,c1,2.699538469314575,aggregation response timed out | aggregation response timed out,4,2,9767068
+invalid_result,round_robin,42,3,1,c1,c2,0.20921659469604492,delta keys do not match the shared model,4,3,11604992
+invalid_result,lottery,42,3,1,c1,c2,0.2299635410308838,delta keys do not match the shared model,4,3,11610912
+invalid_result,adaptive,42,3,1,c4,c3,0.23360490798950195,delta keys do not match the shared model,4,3,10489496
+disconnect,round_robin,43,3,1,c1,c2,0.2381448745727539,selected client disconnected,4,3,11629132
+disconnect,lottery,43,3,1,c1,c3,0.21381878852844238,selected client disconnected,4,3,11633108
+disconnect,adaptive,43,3,1,c4,c2,0.2496044635772705,selected client disconnected,4,3,10214036
+two_timeouts,round_robin,43,3,2,c1,c3,2.697890520095825,aggregation response timed out | aggregation response timed out,4,2,10936824
+two_timeouts,lottery,43,3,2,c1,c2,2.675856351852417,aggregation response timed out | aggregation response timed out,4,2,10934892
+two_timeouts,adaptive,43,3,2,c4,c1,2.667825222015381,aggregation response timed out | aggregation response timed out,4,2,9435732
+invalid_result,round_robin,43,3,1,c1,c2,0.1608266830444336,delta keys do not match the shared model,4,3,11633404
+invalid_result,lottery,43,3,1,c1,c3,0.22520875930786133,delta keys do not match the shared model,4,3,11629656
+invalid_result,adaptive,43,3,1,c2,c4,0.22364068031311035,delta keys do not match the shared model,4,3,11397248
+disconnect,round_robin,44,3,1,c1,c2,0.2286977767944336,selected client disconnected,4,3,13184152
+disconnect,lottery,44,3,1,c4,c3,0.8348925113677979,selected client disconnected,4,3,12306512
+disconnect,adaptive,44,3,1,c4,c3,0.22785520553588867,selected client disconnected,4,3,12303888
+two_timeouts,round_robin,44,3,2,c1,c3,2.750309467315674,aggregation response timed out | aggregation response timed out,4,2,12711152
+two_timeouts,lottery,44,3,2,c4,c1,2.7022171020507812,aggregation response timed out | aggregation response timed out,4,2,10687536
+two_timeouts,adaptive,44,3,2,c3,c1,2.664733409881592,aggregation response timed out | aggregation response timed out,4,2,11801928
+invalid_result,round_robin,44,3,1,c1,c2,0.30013394355773926,delta keys do not match the shared model,4,3,13184264
+invalid_result,lottery,44,3,1,c4,c3,0.31205177307128906,delta keys do not match the shared model,4,3,12313668
+invalid_result,adaptive,44,3,1,c4,c2,0.28226661682128906,delta keys do not match the shared model,4,3,12304436

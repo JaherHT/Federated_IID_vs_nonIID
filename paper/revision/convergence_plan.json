@@ -1,0 +1,26 @@
+{
+  "profile": "convergence",
+  "rounds": 50,
+  "train_limit": 0,
+  "test_limit": 0,
+  "datasets": [
+    "uci_har"
+  ],
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "threads": 1,
+  "training": {
+    "local_epochs": 1,
+    "batch_size": 64,
+    "lr": 0.001,
+    "optimizer": "adam"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "torch": "2.11.0+cpu",
+  "numpy": "2.5.4"
+}

@@ -1,0 +1,25 @@
+\begin{tikzpicture}[
+  >=Stealth,font=\small,link/.style={thick,draw=blue!45!black},
+  device/.style={draw=teal!65!black,fill=teal!6,rounded corners=3pt,
+    text width=27mm,align=center,minimum height=13mm,inner sep=3pt},
+  infra/.style={device,draw=blue!65!black,fill=blue!6,text width=49mm},
+  note/.style={font=\scriptsize,align=center,text width=29mm}
+]
+  \node[infra] (coordinator) at (6,0) {\textbf{Fixed coordinator}\\Round control and evaluation};
+  \node[infra,text width=42mm] (network) at (6,-1.8) {\textbf{LAN / Wi-Fi}\\Control RTT and link rate};
+  \draw[link] (coordinator) -- (network);
+  \node[device] (pi) at (1.35,-4.05) {\textbf{Client 1}\\ARM board};
+  \node[device] (laptop) at (4.45,-4.05) {\textbf{Client 2}\\x86 laptop};
+  \node[device] (busy) at (7.55,-4.05) {\textbf{Client 3}\\ARM board};
+  \node[device] (vm) at (10.65,-4.05) {\textbf{Client 4}\\PC or VM};
+  \coordinate (bus) at (6,-2.85);
+  \draw[link] (network.south) -- (bus);
+  \draw[link] (1.35,-2.85) -- (10.65,-2.85);
+  \foreach \nodeid in {pi,laptop,busy,vm}{
+    \draw[link] (\nodeid.north |- bus) -- (\nodeid.north);
+  }
+  \node[note] at (1.35,-5.1) {ARM baseline};
+  \node[note] at (4.45,-5.1) {x86 baseline};
+  \node[note] at (7.55,-5.1) {Controlled CPU load};
+  \node[note] at (10.65,-5.1) {Controlled RAM quota};
+\end{tikzpicture}

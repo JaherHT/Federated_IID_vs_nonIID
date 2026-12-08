@@ -18,6 +18,10 @@ bundles/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/**/*.npz
+data/processed/clients_8/
+data/processed/clients_16/
+configs/benchmarks/*/*_n8/
+configs/benchmarks/*/*_n16/
 
 # environments / caches
 .venv/
