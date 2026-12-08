@@ -4,6 +4,8 @@
 [artículo en PDF](paper/articulo.pdf) · [proyecto LaTeX](paper/) ·
 [datos y estadísticas del piloto](paper/results/).
 
+**Telemetría en vivo.** La Vista general anima el modelo, los aportes y el encargo de agregación. Entrenamiento muestra accuracy, F1 macro, pérdida, tráfico y tiempos por evaluación. Agregación muestra los intentos, el cliente elegido y las barras de score adaptativo. La métrica propia **AV/MiB** mide los aportes válidos por MiB de tráfico. [Guía del dashboard](dashboard/README.md)
+
 **CenFL centralizado:** inicia `INICIAR_DASHBOARD.cmd` y en otra terminal
 `INICIAR_CENTRALIZADO.cmd --dataset fashion_mnist`. El servidor agrega en todas
 las rondas. También admite KMNIST, MNIST y UCI HAR. [Guía centralizada](CENTRALIZADO.md).

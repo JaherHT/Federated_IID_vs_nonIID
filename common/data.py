@@ -113,10 +113,10 @@ def make_loader(path: str, batch_size: int = DEFAULT_BATCH_SIZE, shuffle: bool =
 
 
 @torch.no_grad()
-def evaluate(model, path: str, batch_size: int = 512) -> tuple:
+def evaluate(model, path: str, batch_size: int = 512, *, macro_f1=False) -> tuple:
     """Mean cross-entropy loss and accuracy on a labelled .npz file.
 
-    Returns (loss, accuracy). Restores the model to train mode afterwards.
+    Returns (loss, accuracy), with macro F1 appended when requested.
     """
     model.eval()
     loader = make_loader(path, batch_size=batch_size, shuffle=False)
@@ -124,10 +124,19 @@ def evaluate(model, path: str, batch_size: int = 512) -> tuple:
     total_loss = 0.0
     correct = 0
     total = 0
+    classes = loader.dataset.num_classes
+    confusion = torch.zeros(classes, classes, dtype=torch.long) if macro_f1 else None
     for x, y in loader:
         logits = model(x)
+        predictions = logits.argmax(dim=1)
         total_loss += float(criterion(logits, y))
-        correct += int((logits.argmax(dim=1) == y).sum())
+        correct += int((predictions == y).sum())
+        if confusion is not None:
+            confusion += torch.bincount(y * classes + predictions, minlength=classes ** 2).reshape(classes, classes)
         total += int(y.shape[0])
     model.train()
-    return total_loss / max(total, 1), correct / max(total, 1)
+    result = (total_loss / max(total, 1), correct / max(total, 1))
+    if confusion is not None:
+        f1 = 2 * confusion.diag() / (confusion.sum(0) + confusion.sum(1)).clamp(min=1)
+        return (*result, f1.mean().item())
+    return result

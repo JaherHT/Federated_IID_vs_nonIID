@@ -53,6 +53,7 @@ from common.model import build_model, param_count
 from common.monitoring import RunMonitor, dataset_of
 from common.selection import AggregatorSelector
 from common.aggregation import aggregate_payloads, METHODS
+from common.telemetry import round_traffic, valid_updates_per_mib
 
 LOG_FORMAT = "%(asctime)s | %(levelname)-7s | %(message)s"
 log = logging.getLogger("server")
@@ -180,9 +181,9 @@ class Server:
         self.metrics_rows: list = []
         self.metrics_columns = [
             "round", "wall_s", "clients_alive", "updates_ok",
-            "test_loss", "test_acc", "agg_norm", "dp_sigma", "epsilon_spent",
+            "test_loss", "test_acc", "test_f1_macro", "agg_norm", "dp_sigma", "epsilon_spent",
             "bytes_sent_total", "bytes_received_total",
-            "architecture", "aggregator", "selection_policy", "aggregation_method", "aggregation_seconds",
+            "architecture", "aggregator", "selection_policy", "aggregation_method", "aggregation_seconds", "updates_per_mib",
         ]
         self.end_reason = "completed"
         self.monitor = RunMonitor(self.out_dir, role="server", strategy=self.strategy,
@@ -206,7 +207,9 @@ class Server:
         root.handlers[:] = [stream, file_handler]
 
     def evaluate(self) -> tuple:
-        return data_mod.evaluate(self.model, self.test_file)
+        self.monitor.update(phase="evaluating")
+        loss, acc, self.test_f1_macro = data_mod.evaluate(self.model, self.test_file, macro_f1=True)
+        return loss, acc
 
     def _weights_np(self) -> dict:
         return {name: tensor.detach().cpu().numpy().astype(np.float32)
@@ -378,6 +381,7 @@ class Server:
             "updates_ok": updates_ok,
             "test_loss": round(float(loss), 6),
             "test_acc": round(float(acc), 6),
+            "test_f1_macro": round(self.test_f1_macro, 6),
             "agg_norm": "" if consensus_norm is None else round(float(consensus_norm), 4),
             "dp_sigma": self.dp_sigma if self.dp_enabled else "",
             "epsilon_spent": eps_spent,
@@ -387,6 +391,8 @@ class Server:
             "selection_policy": self.selection_policy if self.architecture == "delegated" else "",
             "aggregation_method": self.aggregation_method, "aggregation_seconds": self.aggregation_seconds if r else 0.,
         }
+        traffic = round_traffic(self.metrics_rows[-1], row) if self.metrics_rows else None
+        row["updates_per_mib"] = valid_updates_per_mib(updates_ok, sum(traffic)) if traffic else None
         self.metrics_rows.append(row)
         self._metrics_writer.writerow([row[c] for c in self.metrics_columns])
         self._metrics_file.flush()

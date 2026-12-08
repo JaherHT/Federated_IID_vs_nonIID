@@ -122,6 +122,22 @@ header .eyebrow { font-size: .61rem; letter-spacing: 2px; }
 .chart path.line { stroke-width: 2.7; }
 .chart .chart-area { opacity: .13; }
 .chart .chart-current { stroke-width: 6px; stroke-opacity: .12; }
+.chart .trace-new-segment { fill: none; stroke-width: 4px; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 0; }
+.telemetry-charts .chart { height: 228px; }
+.efficiency-panel { grid-column: 1 / -1; border-color: #2c665e; }
+.telemetry-charts .efficiency-panel .chart { height: 174px; }
+.efficiency-value { font-variant-numeric: tabular-nums; color: #62e4cb; font-size: clamp(1.25rem,2.6vw,2rem); }
+.election-timeline { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); gap: 10px; }
+.election-event { display: grid; gap: 6px; border: 1px solid var(--border); border-left: 3px solid #77acff; border-radius: 7px; padding: 10px; background: #101f31; }
+.election-event.completed { border-left-color: #62e4cb; }
+.election-event.failed { border-left-color: #f0ae5d; }
+.election-event span,.election-event small { color: var(--muted); font-size: .73rem; }
+.candidate-bars { display: grid; gap: 10px; max-width: 680px; }
+.candidate-bar { display: grid; grid-template-columns: minmax(48px, auto) 1fr 64px; align-items: center; gap: 10px; font-size: .85rem; }
+.candidate-bar strong { font-variant-numeric: tabular-nums; text-align: right; }
+.score-track { border-radius: 100px; height: 7px; background: #1c3045; overflow: hidden; }
+.score-track div { background: #77acff; height: 100%; border-radius: inherit; transform-origin: left; }
+.candidate-bar.chosen .score-track div { background: #62e4cb; }
 tbody tr { transition: background .15s; }
 tbody tr:hover { background: #263d5740; }
 select { background-color: #142338; border-color: #30415a; }
@@ -143,14 +159,18 @@ button:active { transform: translateY(1px); }
   .kpi:nth-child(3) { animation-delay: .08s; }
   .kpi:nth-child(4) { animation-delay: .12s; }
   .badge.live:before, .stage-signal.is-live:before { animation: signal-pulse 2s ease-out infinite; }
-  .chart .line { animation: chart-arrive .6s ease-out; }
+  .chart .trace-new-segment { animation: trace-draw .8s ease-out; }
+  .chart .new-reading,.election-event.new-election { animation: reading-arrive .7s ease-out; }
+  .candidate-bar.live-score .score-track div { animation: score-fill .55s ease-out; }
   .pipeline-step.is-active .step-dot { animation: signal-pulse 2s ease-out infinite; }
   .round-inspector.is-live .orbit-value { filter: drop-shadow(0 0 3px #62e4cb55); }
 }
 @keyframes page-arrive { from { transform: translateY(6px); } to { transform: translateY(0); } }
 @keyframes metric-arrive { from { transform: translateY(4px); } to { transform: translateY(0); } }
 @keyframes signal-pulse { 50% { box-shadow: 0 0 0 4px #62e4cb12; } }
-@keyframes chart-arrive { from { opacity: .2; } to { opacity: 1; } }
+@keyframes trace-draw { from { stroke-dashoffset: 1; opacity: .95; } 70% { opacity: .9; } to { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes reading-arrive { from { opacity: .35; } to { opacity: 1; } }
+@keyframes score-fill { from { transform: scaleX(.1); } to { transform: scaleX(1); } }
 @keyframes node-compute { 50% { stroke: #62e4cb; stroke-width: 2; filter: drop-shadow(0 0 3px #62e4cb55); } }
 @media (min-width: 1700px) { .topology-workspace { grid-template-columns: minmax(0,1fr) 270px; } .round-inspector { padding: 24px; } }
 @media (max-width: 1200px) {

@@ -42,9 +42,12 @@ def main():
             writer = csv.DictWriter(file, fieldnames=fields)
             writer.writeheader()
 
-            def on_epoch(epoch, row=None):
+            def on_epoch(epoch, phase, row=None):
                 if row is None:
-                    monitor.update(phase='collecting' if epoch else 'evaluating', round=epoch, round_started_at=time.time())
+                    fields = {'phase': phase, 'round': epoch}
+                    if phase=='collecting' or epoch==0:
+                        fields['round_started_at'] = time.time()
+                    monitor.update(**fields)
                     return
                 writer.writerow({'round': epoch, 'test_acc': row['accuracy'], 'test_loss': row['loss'],
                                  'test_f1_macro': row['macro_f1'], 'wall_s': row['wall_s'],

@@ -63,31 +63,74 @@ function showPage(page) {
   if (state.page === 'data') loadDistributions().catch(connectionError);
 }
 
-function chart(target, series, key, percent=false) {
-  const all = series.flatMap(s => s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number'));
-  if (!all.length) { $(target).innerHTML=blank('Las métricas aparecerán al finalizar la primera evaluación.'); return; }
-  const W=Math.max(300,$(target).clientWidth||760),H=$(target).clientHeight||275,L=55,R=22,T=18,B=38, width=W-L-R,height=H-T-B;
-  const signature=JSON.stringify([W,H,key,percent,series,state.run?.status]);
-  if($(target)._chartSignature===signature)return;
-  $(target)._chartSignature=signature;
+function chart(target, series, key, percent=false, title=percent?'Accuracy':'Loss') {
+  const element = $(target);
+  const values = s => s.rows.filter(r=>Number.isFinite(r[key]) && Number.isFinite(r.round));
+  const all = series.flatMap(values);
+  const W=Math.max(280,element.clientWidth||760),H=element.clientHeight||275,L=55,R=22,T=18,B=38, width=W-L-R,height=H-T-B;
+  const live = state.connected && state.run?.status==='live' && target!=='compare-chart';
+  const signature=JSON.stringify([W,H,key,percent,series,live,state.run?.id]);
+  if(element._chartSignature===signature)return;
+  element._chartSignature=signature;
+  const cursor = element._chartCursor;
+  const latestRound = all.length ? Math.max(...all.map(r=>r.round)) : null;
+  const nextPoint = live && cursor?.run===state.run?.id && cursor?.key===key && latestRound!=null && (cursor?.round==null || latestRound>cursor.round);
+  element._chartCursor = {run:state.run?.id,key,round:latestRound};
+  element.dataset.latestRound=latestRound??'';
+  if (!all.length) {
+    element.innerHTML=blank('Sin valores registrados para esta métrica.');
+    return;
+  }
   const maxRound=Math.max(1,...all.map(r=>r.round));
   const maxY=percent?1:Math.max(.01,...all.map(r=>r[key]))*1.12;
   const x=r=>L+r/maxRound*width, y=v=>T+height-v/maxY*height;
   const grid=Array.from({length:5},(_,i)=>{const value=maxY*i/4;return `<line x1="${L}" x2="${W-R}" y1="${y(value)}" y2="${y(value)}" stroke="#1c314a" stroke-dasharray="3 5"/><text x="${L-12}" y="${y(value)+4}" text-anchor="end">${percent?Math.round(value*100)+'%':value.toFixed(2)}</text>`;}).join('');
   const divisions=Math.min(6,maxRound,Math.max(2,Math.floor(W/90)));
   const ticks=[...new Set(Array.from({length:divisions+1},(_,i)=>Math.round(i*maxRound/divisions)))];
-  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHTML(percent?'Accuracy':'Loss')} por ronda"><title>${escapeHTML(percent?'Accuracy':'Loss')} por ronda; los puntos incluyen su valor.</title>${grid}${ticks.map(t=>`<text x="${x(t)}" y="${H-13}" text-anchor="middle">${t}</text>`).join('')}<text x="${W-R}" y="${H-1}" text-anchor="end">Ronda</text>`;
+  const unit = target!=='compare-chart' && state.run?.architecture==='traditional' ? 'Época' : 'Ronda';
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHTML(title)} por ${unit.toLowerCase()}"><title>${escapeHTML(title)} por ${unit.toLowerCase()}; los puntos incluyen su valor.</title>${grid}${ticks.map(t=>`<text x="${x(t)}" y="${H-13}" text-anchor="middle">${t}</text>`).join('')}<text x="${W-R}" y="${H-1}" text-anchor="end">${unit}</text>`;
   for (const s of series) {
-    const rows=s.rows.filter(r=>typeof r[key]==='number' && typeof r.round==='number');
+    const rows=values(s);
     let previous=null;
     const path=rows.map(r=>{const command=previous!==null && r.round===previous+1?'L':'M';previous=r.round;return `${command}${x(r.round).toFixed(2)},${y(r[key]).toFixed(2)}`;}).join(' ');
     if(series.length===1&&rows.length>1&&rows.every((r,i)=>!i||r.round===rows[i-1].round+1))svg+=`<path class="chart-area" d="${path} L${x(rows.at(-1).round)},${T+height} L${x(rows[0].round)},${T+height} Z" fill="${s.color}"/>`;
     svg+=`<path class="line" d="${path}" stroke="${s.color}"/>`;
-    svg+=rows.map(r=>`<circle cx="${x(r.round)}" cy="${y(r[key])}" r="3.6" fill="${s.color}" stroke="#0c1b2e" stroke-width="1.7"><title>${escapeHTML(s.name)} · Ronda ${r.round}: ${escapeHTML(percent?pct(r[key]):fmt(r[key],4))}</title></circle>`).join('');
+    svg+=rows.map(r=>`<circle cx="${x(r.round)}" cy="${y(r[key])}" r="3.6" fill="${s.color}" stroke="#0c1b2e" stroke-width="1.7"><title>${escapeHTML(s.name)} · ${unit} ${r.round}: ${escapeHTML(percent?pct(r[key]):fmt(r[key],4))}</title></circle>`).join('');
     const last=rows.at(-1);
-    if(last&&state.run?.status==='live')svg+=`<circle class="chart-current" cx="${x(last.round)}" cy="${y(last[key])}" r="7" fill="none" stroke="${s.color}"/>`;
+    if(last && live) {
+      const prior = rows.at(-2);
+      if(nextPoint && prior && prior.round===last.round-1) {
+        svg+=`<path class="trace-new-segment" pathLength="1" d="M${x(prior.round)},${y(prior[key])} L${x(last.round)},${y(last[key])}" stroke="${s.color}"/>`;
+      }
+      svg+=`<circle class="chart-current ${nextPoint?'new-reading':''}" cx="${x(last.round)}" cy="${y(last[key])}" r="7" fill="none" stroke="${s.color}"/>`;
+    }
   }
   $(target).innerHTML=svg+'</svg>';
+}
+
+function renderTraining(run) {
+  const traditional = run.architecture==='traditional';
+  const rows = run.metrics;
+  const latest = rows.at(-1);
+  const unit = traditional ? 'Época' : 'Ronda';
+  const mode = state.connected ? label(run.status) : 'Sin conexión';
+  $('training-signal').textContent = latest ? `${mode} · ${unit} ${latest.round} evaluada${run.status==='live' ? ' · '+label(run.live.phase) : ''}` : `${mode} · Esperando evaluación inicial`;
+  document.querySelectorAll('[data-federated-chart]').forEach(node=>{node.hidden=traditional;});
+  const series = (field, name, color) => ({name,color,rows:rows.map(row=>({round:row.round,value:row[field]}))});
+  const compare = (id, title, fields, percent=false) => chart(id,fields.map(field=>series(...field)), 'value',percent,title);
+  compare('accuracy-chart','Accuracy y F1 macro',[['test_acc','Accuracy','#77acff'],['test_f1_macro','F1 macro','#48cfcc']],true);
+  $('f1-coverage').textContent = rows.some(row=>Number.isFinite(row.test_f1_macro)) ? 'Test del coordinador' : 'F1 macro sin registro';
+  compare('loss-chart','Pérdida en test',[['test_loss','Loss','#48cfcc']]);
+  const timings = [['wall_s',`${unit} completa (s)`,'#77acff']];
+  if (!traditional) timings.push(['aggregation_seconds','Cálculo del agregado (s)','#48cfcc']);
+  compare('timing-chart','Duración en segundos',timings);
+  setHTML('timing-legend',traditional?'<i></i> Época completa':'<i></i> Ronda completa <i class="cyan"></i> Cálculo del agregado');
+  if (!traditional) {
+    compare('traffic-chart','Tráfico de aplicación en MiB',[['sent_mib','Enviado','#77acff'],['received_mib','Recibido','#48cfcc']]);
+    compare('efficiency-chart','Aportes válidos por MiB',[['updates_per_mib','Aportes / MiB','#62e4cb']]);
+    const ratio = run.communication?.updates_per_mib;
+    $('efficiency-total').textContent=ratio==null?'—':`${fmt(ratio)} AV/MiB`;
+  }
 }
 
 function clientCard(c, detailed=false) {
@@ -159,12 +202,13 @@ function renderTopology(r) {
     const color=failed?'#f4b95f':contributed?'#48cfcc':replay||c.status==='not_connected'?'#60758b':'#77acff';
     const available=!['offline','rejected','not_connected','missed'].includes(c.status);
     const uploaded=live && c.status==='updated' && c.round===round && Date.now()/1000-c.event_at<3;
-    edges+=edge(`M215 ${y} C270 ${y} 270 ${cy-8} 325 ${cy-8}`,color,!contributed,uploaded);
-    edges+=edge(`M325 ${cy+10} C270 ${cy+10} 270 ${y+24} 215 ${y+24}`,'#77acff',true,available&&recent('distributing'));
+    const probed = delegated && available && contributed && recent('selecting_aggregator');
+    edges+=edge(`M215 ${y} C270 ${y} 270 ${cy-8} 325 ${cy-8}`,probed?'#aa9bff':color,!contributed,uploaded||probed);
+    edges+=edge(`M325 ${cy+10} C270 ${cy+10} 270 ${y+24} 215 ${y+24}`,probed?'#aa9bff':'#77acff',true,available&&(recent('distributing')||probed));
     const training=live && phase==='collecting' && c.status==='training';
     nodes+=`<g class="${training?'node-training':''}">${box(15,y,200,`Cliente ${c.id.slice(0,16)}`,status,color,`Cliente ${c.id} · ${status} · ${c.n_train??'Sin reporte de'} muestras · ${label(c.partition)}`,'clients')}</g>`;
   });
-  edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election,delegated?recent('delegating')&&!!selected:recent('aggregating'));
+  edges+=edge(`M515 ${cy-8} L615 ${cy-8}`,'#48cfcc',delegated&&!election,delegated?recent('delegating')&&!!selected:recent('evaluating')||recent('aggregating'));
   if(delegated)edges+=edge(`M710 ${cy+28} L710 ${cy+85} L420 ${cy+85} L420 ${cy+29}`,'#48cfcc',true,live&&election?.status==='completed'&&Date.now()/1000-(election.completed_at||0)<3);
   nodes+=`<g class="${live&&['aggregating','evaluating','selecting_aggregator'].includes(phase)?'node-training':''}">${box(325,cy,190,'Coordinador',live?label(phase):delegated?'Relay + evaluación':'Agrega + evalúa','#77acff')}</g>`;
   nodes+=`<g class="${live&&phase==='delegating'?'node-training':''}">`+box(615,cy,190,delegated?(selected?`Agregador ${selected}`:'Agregador por elegir'):'Modelo global',delegated?(election?.status==='failed'?'Intento fallido':election?.status==='completed'?'Cálculo completado':'Esperando elección'):'Evaluación en test',election?.status==='failed'?'#f4b95f':'#48cfcc')+'</g>';
@@ -176,8 +220,8 @@ function renderTopology(r) {
     nodes = box(15,cy,200,'Pool privado','Datos reunidos','#77acff','','database');
     nodes += `<g class="${live&&phase==='collecting'?'node-training':''}">${box(325,cy,190,'Servidor',live?label(phase):'Entrenamiento local','#77acff')}</g>`;
     nodes += box(615,cy,190,'Modelo supervisado','Evaluación en test','#48cfcc','','target');
-    edges = edge(`M215 ${cy} L325 ${cy}`,'#77acff',false,live&&phase==='collecting');
-    edges += edge(`M515 ${cy} L615 ${cy}`,'#48cfcc',false,live&&phase==='evaluating');
+    edges = edge(`M215 ${cy} L325 ${cy}`,'#77acff',false,recent('collecting'));
+    edges += edge(`M515 ${cy} L615 ${cy}`,'#48cfcc',false,recent('evaluating'));
   }
   const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker><linearGradient id="node-fill" x2="0" y2="1"><stop stop-color="#1a2d43"/><stop offset="1" stop-color="#112034"/></linearGradient><filter id="particle-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="420" cy="${cy}" r="67" fill="none" stroke="#2e5264" stroke-dasharray="2 7" opacity=".4"/><circle cx="420" cy="${cy}" r="92" fill="none" stroke="#294252" opacity=".2"/>${edges}${nodes}<text class="graph-label" x="263" y="20" text-anchor="middle">${traditional?'DATOS LOCALES':'APORTES →'}</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${traditional?'Evaluaci\u00f3n':delegated?'Actualizaciones':'Modelo'}</text>${!traditional&&!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
   if($('experiment-topology')._graphHTML!==graphHTML){$('experiment-topology').innerHTML=graphHTML;$('experiment-topology')._graphHTML=graphHTML;}
@@ -205,10 +249,10 @@ function renderRun() {
   const diff=latest.test_acc!=null && first.test_acc!=null?(latest.test_acc-first.test_acc)*100:null;
   const finalCard=traditional?kpi('F1 macro',fmt(latest.test_f1_macro,3),'Promedio por clase en test'):kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo');
   setHTML('kpis',kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp desde la evaluación inicial`,true,false,sparkline(r.metrics,'test_acc','#62e4cb'))+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación en el conjunto de test',false,false,sparkline(r.metrics,'test_loss','#85adff'))+kpi(traditional?'Épocas completadas':'Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+finalCard);
-  chart('main-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],state.metric,state.metric==='test_acc');
-  chart('accuracy-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],'test_acc',true);
-  chart('loss-chart',[{rows:r.metrics,color:'#48cfcc',name:'Modelo global'}],'test_loss');
-  $('chart-caption').textContent=`${state.metric==='test_acc'?'Accuracy':'Loss'} de test · ${r.metrics.length} evaluaciones registradas`;
+  const metricTitle = {test_acc:'Accuracy',test_loss:'Loss',test_f1_macro:'F1 macro'}[state.metric];
+  chart('main-chart',[{rows:r.metrics,color:'#77acff',name:metricTitle}],state.metric,state.metric!=='test_loss',metricTitle);
+  $('chart-caption').textContent=`${metricTitle} de test · ${r.metrics.filter(row=>Number.isFinite(row[state.metric])).length} evaluaciones registradas`;
+  renderTraining(r);
   const elapsed=r.status==='live' && r.live.round_started_at?Date.now()/1000-r.live.round_started_at:null;
   $('coordinator').innerHTML=`<div class="phase">${escapeHTML(label(phase))}</div><p class="muted">${escapeHTML(traditional?'Entrenamiento supervisado sobre el pool privado.':r.strategy==='fedavg'?'Combinaci?n de deltas del modelo.':'Consenso de probabilidades y destilación.')}</p><div class="progress-label"><span>Progreso del experimento</span><strong>${total?Math.round(completed/total*100):0}%</strong></div><div class="progress"><div style="width:${total?Math.min(100,completed/total*100):0}%"></div></div><div class="facts">${fact('Modelo',r.model)}${fact('Parámetros',num(r.model_params))}${fact('Cifrado',r.config.encryption_enabled?'Fernet activo':'Desactivado')}${fact('Ronda actual',r.status==='live'?num(r.live.round):num(completed))}${fact(elapsed==null?'Muestras públicas':'Tiempo de ronda',elapsed==null?num(r.public_samples):fmt(Math.max(0,elapsed),0)+' s')}</div>`;
   $('overview-clients').innerHTML=r.clients.map(c=>clientCard(c)).join('')||blank('Esperando la primera conexión.');
@@ -221,14 +265,30 @@ function renderRun() {
   }).join('')||blank('Los eventos aparecerán cuando el servidor esté en marcha.');
   const roundNumbers=[...new Set(r.clients.flatMap(c=>c.history.map(h=>h.round)))].sort((a,b)=>a-b);
   $('participation').innerHTML=roundNumbers.length?`<table><thead><tr><th>Cliente</th>${roundNumbers.map(n=>`<th>R${n}</th>`).join('')}</tr></thead><tbody>${r.clients.map(c=>`<tr><td>${escapeHTML(c.id)}</td>${roundNumbers.map(n=>{const row=c.history.find(h=>h.round===n);const status=row?.status||'none';return `<td><span class="cell ${escapeHTML(status)}" title="${escapeHTML(c.id)} · ronda ${n}: ${escapeHTML(status)}">${status==='ok'?'✓':status==='none'?'·':'!'}</span></td>`;}).join('')}</tr>`).join('')}</tbody></table>`:blank('Sin rondas registradas.');
-  $('rounds-table').innerHTML=r.metrics.length?`<table><thead><tr><th>Ronda</th><th>Accuracy</th><th>Loss</th><th>Actualizaciones</th><th>Clientes activos</th><th>Duración</th><th>Norma agregada</th></tr></thead><tbody>${r.metrics.slice().reverse().map(m=>`<tr><td>${num(m.round)}${m.round===0?' · Inicial':''}</td><td>${pct(m.test_acc)}</td><td>${fmt(m.test_loss,4)}</td><td>${num(m.updates_ok)}</td><td>${num(m.clients_alive)}</td><td>${fmt(m.wall_s,1)} s</td><td>${fmt(m.agg_norm,3)}</td></tr>`).join('')}</tbody></table>`:blank('Esperando la evaluación inicial.');
+  setHTML('rounds-table',r.metrics.length?`<table><thead><tr><th>${traditional?'Época':'Ronda'}</th><th>Accuracy</th><th>F1 macro</th><th>Loss</th><th>Duración</th>${traditional?'':'<th>Actualizaciones</th><th>Clientes activos</th><th>AV/MiB</th><th>Norma agregada</th>'}</tr></thead><tbody>${r.metrics.slice().reverse().map(m=>`<tr><td>${num(m.round)}${m.round===0?' · Inicial':''}</td><td>${pct(m.test_acc)}</td><td>${fmt(m.test_f1_macro,3)}</td><td>${fmt(m.test_loss,4)}</td><td>${fmt(m.wall_s,2)} s</td>${traditional?'':`<td>${num(m.updates_ok)}</td><td>${num(m.clients_alive)}</td><td>${fmt(m.updates_per_mib)}</td><td>${fmt(m.agg_norm,3)}</td>`}</tr>`).join('')}</tbody></table>`:blank('Esperando la evaluación inicial.'));
   const t=r.config.training||{};
   $('config').innerHTML=[['Estrategia',r.strategy.toUpperCase()],['Partición reportada',label(r.partition)],['Modelo',r.model],['Rondas',num(total)],['Épocas locales',t.local_epochs],['Batch size',t.batch_size],['Learning rate',t.lr],['Optimizador',t.optimizer],['Timeout por ronda',r.config.round_timeout_s==null?null:r.config.round_timeout_s+' s'],['Privacidad diferencial',r.config.dp?.enabled?'Habilitada':'Desactivada'],['Inicio registrado',r.started_at],['Conjunto de test',r.config.test_file],['Directorio de resultados','runs/'+r.id]].map(([a,b])=>fact(a,b)).join('');
   $('artifacts').innerHTML=r.artifacts.map(a=>`<div class="artifact">${['metrics.csv','client_metrics.csv','summary.json','metrics.png'].includes(a.name)?`<a href="/api/download?id=${encodeURIComponent(r.id)}&file=${encodeURIComponent(a.name)}">${escapeHTML(a.name)}</a>`:`<strong>${escapeHTML(a.name)}</strong>`}<span>${fmt(a.bytes/1024,1)} KB</span></div>`).join('')||blank('Los artefactos aparecerán al registrar resultados.');
   renderAggregation(r);
 }
 
+function renderElectionActivity(r) {
+  const history = r.aggregation_history || [];
+  const last = history.at(-1);
+  $('election-activity').hidden = r.architecture!=='delegated' || !last;
+  if ($('election-activity').hidden) return;
+  const live = r.status==='live' && state.connected;
+  const statuses = {completed:'Completado',failed:'Fallido',selected:'Agregando'};
+  setHTML('election-timeline',history.slice(-8).reverse().map((e,index)=>{
+    const status=Object.hasOwn(statuses,e.status)?e.status:'selected';
+    return `<li class="election-event ${status} ${live&&index===0?'new-election':''}"><span>R${num(e.round)} · intento ${num(e.attempt)}</span><strong>${escapeHTML(e.selected)}</strong><small>${statuses[status]}</small></li>`;
+  }).join(''));
+  const scores = Object.entries(last.scores||{}).filter(([,value])=>Number.isFinite(value));
+  setHTML('candidate-bars',scores.map(([id,score])=>`<div class="candidate-bar ${id===last.selected?'chosen':''} ${live?'live-score':''}"><span>${escapeHTML(id)}</span><div class="score-track" role="meter" aria-label="Score de ${escapeHTML(id)}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${score}"><div style="width:${Math.max(0,Math.min(100,100*score))}%"></div></div><strong>${fmt(score,4)}</strong></div>`).join(''));
+}
+
 function renderAggregation(r) {
+  renderElectionActivity(r);
   if (r.architecture==='traditional') {
     $('aggregation-title').textContent='Entrenamiento tradicional';
     $('aggregation-description').textContent='El modelo se actualiza directamente en el servidor con los datos reunidos.';
@@ -293,6 +353,11 @@ function connectionError(error) {
   $('topology-signal').textContent='CONEXIÓN INTERRUMPIDA';
   document.querySelector('.round-inspector').classList.remove('is-live');
   document.querySelectorAll('.pipeline-step.is-active').forEach(e=>e.classList.remove('is-active'));
+  $('election-timeline').querySelector('.new-election')?.classList.remove('new-election');
+  document.querySelectorAll('.live-score,.new-reading,.trace-new-segment').forEach(e=>{
+    e.classList.remove('live-score','new-reading','trace-new-segment');
+  });
+  if(state.run)renderTraining(state.run);
   $('connection').textContent='Sin conexión';$('connection').className='badge warn';
   $('notice').className='notice error';
   $('notice').textContent='No se pudo actualizar el monitor. Los valores visibles son la última lectura; se reintentará automáticamente.';

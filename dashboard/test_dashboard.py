@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from common.monitoring import RunMonitor
+from common.telemetry import MIB, communication_totals, round_traffic
 from dashboard.server import Repository, make_handler, read_csv, read_json, run_state
 
 
@@ -57,6 +58,24 @@ class DashboardTests(unittest.TestCase):
         with path.open("a", encoding="utf-8") as handle:
             handle.write("6,0.8\n")
         self.assertEqual(read_csv(path)[-1]["test_acc"], .6)
+
+    def test_efficiency_backfills_legacy_runs_from_traffic_deltas(self):
+        path = self.folder / "metrics.csv"
+        path.write_text("round,updates_ok,bytes_sent_total,bytes_received_total\n"
+                        f"0,0,10,20\n1,4,{10+MIB},{20+MIB}\n2,1,{10+2*MIB},{20+MIB}\n", encoding="utf-8")
+        details = self.repo.details("example/server_output")
+        self.assertNotIn("updates_per_mib", details["metrics"][0])
+        self.assertEqual(details["metrics"][1]["updates_per_mib"], 2)
+        self.assertEqual(details["metrics"][2]["sent_mib"], 1)
+        self.assertEqual(details["communication"]["updates_per_mib"], 5/3)
+        self.assertNotIn("updates_per_mib", read_csv(path)[1])
+
+    def test_efficiency_rejects_missing_rounds_and_reset_counters(self):
+        start = {"round": 0, "bytes_sent_total": 10, "bytes_received_total": 20}
+        last = {"round": 2, "bytes_sent_total": 50, "bytes_received_total": 70, "updates_ok": 2}
+        self.assertEqual(communication_totals([start, last]), {})
+        self.assertIsNone(round_traffic(start, {**last, "round": 1, "bytes_sent_total": 1}))
+        self.assertIsNone(communication_totals([start, {**start, "round": 1, "updates_ok": 0}])["updates_per_mib"])
 
     def test_clients_are_not_marked_live_after_completion(self):
         monitor = RunMonitor(self.folder)

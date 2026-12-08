@@ -1,9 +1,16 @@
 # Monitor de procesos iniciados por consola
 
-**Nueva vista Agregación:** elecciones, recursos, puntuaciones, topología y
-resultados del cliente agregador. Ejecuta `INICIAR_DASHBOARD.cmd` y, en otra
-terminal, `INICIAR_DEMO.cmd --policy round_robin`.
-Comandos y alcance del relay: [AGREGACION.md](../AGREGACION.md).
+## Qué se puede ver durante una ejecución
+
+- **Vista general:** flujo animado de distribución, aportes, sondas de recursos, encargo al agregador y evaluación. La fase activa y las últimas transiciones aparecen junto al mapa. En tradicional se muestra el entrenamiento y la evaluación en el servidor.
+- **Entrenamiento:** accuracy, F1 macro, pérdida, tráfico enviado y recibido y tiempos por ronda o época. Los nuevos puntos resaltan al cerrarse cada evaluación y se pueden descargar los valores en CSV.
+- **Agregación:** estados de cada intento, cambio de agregador, barras de score de cada candidato bajo la política adaptativa y desglose del elegido. [Políticas y métodos](../AGREGACION.md)
+
+Los datos se consultan cada 1,5 s. Los puntos se incorporan al guardarse la evaluación, y las animaciones del mapa representan actividad observada. El botón **Movimiento** y la preferencia del sistema permiten desactivar las animaciones. Las ejecuciones guardadas se presentan como historial.
+
+La métrica del equipo **AV/MiB** divide la cantidad de aportes aceptados entre los MiB de aplicación enviados y recibidos. Por ronda utiliza la diferencia entre contadores consecutivos. El total de la ejecución divide los aportes acumulados entre el tráfico desde la evaluación inicial, con 1 MiB = 1 048 576 bytes. La curva aparece también en históricos con contadores suficientes. El F1 por ronda se muestra si fue registrado. En tradicional se muestran las gráficas de test y duración.
+
+Arranca `INICIAR_DASHBOARD.cmd` y abre `http://127.0.0.1:8080`. Para observar elecciones con score, ejecuta `INICIAR_DEMO.cmd --policy adaptive --rounds 6` en otra ventana. [Comandos de defensa](../EXAMEN_FINAL.md)
 
 El dashboard observa cliente y servidor normales. No necesitas usar el lanzador
 de experimentos locales para ver actividad.

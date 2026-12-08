@@ -48,4 +48,19 @@ El runner guarda cada réplica al terminar y reanuda las pendientes al repetir e
 
 Cada corrida federada usa cuatro clientes y un coordinador reales por TCP de loopback. El código ejecuta las tareas en el mismo proceso para evitar volver a cargar PyTorch en cada réplica. Los tiempos de ronda excluyen arranque y guardado, y los bytes cuentan las tramas de aplicación hasta la evaluación final. En tradicional, los cero bytes corresponden al entrenamiento después de reunir los datos. Las cifras del piloto caracterizan un arranque en un host compartido. Para estimar impacto de la política en una red física, repite con máquinas y cargas diferenciadas.
 
+## Evidencia de la entrega
+
+| Requisito | Evidencia verificable |
+|---|---|
+| Datos y entrenamiento | Cuatro datasets, CNN/MLP, tradicional, CenFL y agregación delegada real. |
+| Diseño factorial | 244 condiciones y 732 corridas. IID y cuatro α, tres métodos, tres políticas en modo delegado, tres semillas por condición. |
+| Score y métrica propia | Score de elección trazable y **AV/MiB** calculado por ronda. Las 720 corridas federadas tienen la métrica recalculada desde las trazas registradas. |
+| Resultados | Accuracy, F1 macro, pérdida, tiempos, bytes, equidad y AV/MiB. CSV por réplica y medias con desviación estándar por condición. |
+| Defensa | Monitor animado en vivo y prueba que desconecta al primer agregador sin interrumpir la ronda. |
+| Artículo | PDF con plantilla Engineering Proceedings, proyecto LaTeX, figuras y referencias. |
+
+Para defender la métrica, abre **Entrenamiento → Aportes válidos por MiB**. Describe el numerador, que cuenta aportes aceptados, y el denominador, que suma tráfico de aplicación medido después de la evaluación inicial. El valor acumulado divide los totales. En el piloto, el AV/MiB de la delegación fue 0,67 veces el de CenFL en promedio por bloque emparejado. [Tabla por condición](paper/results/conditions.csv)
+
+Quedan como ampliaciones las mediciones sostenidas con el pool completo y la evaluación de tiempos en varios equipos físicos. El artículo utiliza los nombres disponibles en el informe previo del equipo.
+
 La [fuente LaTeX](paper/articulo.tex), el [PDF](paper/articulo.pdf) y los [resultados](paper/results/) incluyen métodos, score, datos y límites. La carpeta `paper/Definitions/` contiene los archivos de la [plantilla oficial MDPI](https://www.mdpi.com/authors/latex). En `paper/` ejecuta dos veces `pdflatex -interaction=nonstopmode -halt-on-error articulo.tex` para actualizar referencias.

@@ -13,7 +13,7 @@
 \Author{Darío Pomasqui, Jaher, Rolando y Mayte}
 \AuthorNames{Darío Pomasqui, Jaher, Rolando y Mayte}
 \address{Asignatura de Aprendizaje de Máquinas, 8.º semestre. Docente: Juan Astudillo.}
-\abstract{Comparamos entrenamiento tradicional, aprendizaje federado centralizado y agregación federada delegada a un cliente. Proponemos una puntuación que combina CPU, memoria, tiempo de respuesta, fiabilidad reciente y reparto del rol. FedAvg, mediana por coordenada y mediana geométrica se evalúan con cuatro datasets y particiones IID y Dirichlet. El estudio piloto ejecutó \RunCount\ corridas sobre un presupuesto común de \TrainSize\ muestras privadas y \StudyRounds\ pases por ejemplo, con las semillas 42, 43 y 44. Medimos exactitud, F1 macro, tiempo de ronda, bytes de aplicación y equidad. \input{results/observations.tex} Las medidas locales sirven para caracterizar la implementación y para diseñar un estudio en equipos separados.}
+\abstract{Comparamos entrenamiento tradicional, aprendizaje federado centralizado y agregación federada delegada a un cliente. Proponemos una puntuación que combina CPU, memoria, tiempo de respuesta, fiabilidad reciente y reparto del rol. FedAvg, mediana por coordenada y mediana geométrica se evalúan con cuatro datasets y particiones IID y Dirichlet. El estudio piloto ejecutó \RunCount\ corridas sobre un presupuesto común de \TrainSize\ muestras privadas y \StudyRounds\ pases por ejemplo, con las semillas 42, 43 y 44. Medimos exactitud, F1 macro, tiempo de ronda, bytes de aplicación y equidad. Definimos aportes válidos por MiB para relacionar la participación efectiva con el tráfico de aplicación. \input{results/observations.tex} Las medidas locales caracterizan el arranque de la implementación.}
 \keyword{aprendizaje federado; selección del agregador; distribución Dirichlet; mediana geométrica; costo de comunicación}
 \begin{document}
 
@@ -84,6 +84,13 @@ Cada fila de una condición completa resume tres repeticiones (42, 43 y 44) con 
 
 Exactitud, F1 macro y pérdida de entropía cruzada se calculan en el mismo test separado. F1 macro pondera por igual las clases. El tiempo de ronda incluye distribución, entrenamiento, recolección, agregación y evaluación. Se contabilizan los bytes de aplicación de ida y vuelta, incluido cifrado y framing hasta la última evaluación. No se incluyen cabeceras TCP/IP ni el mensaje final posterior a la evaluación. En tradicional no se contabiliza la reunión inicial de datos. Para las políticas se registra el tiempo de la solicitud de agregado completo, el número de cambios entre elegidos que completaron y $J=(\sum_k a_k)^2/(4\sum_k a_k^2)$, donde $a_k$ cuenta rondas agregadas con éxito.
 
+\subsection{Métrica propia: aportes válidos por MiB}
+Definimos el rendimiento de comunicación en aportes aceptados por mebibyte. Sea $v_t$ el número de actualizaciones válidas de la ronda $t$ y $B_t$ la suma acumulada de bytes enviados y recibidos por el coordinador hasta su evaluación. Para una ejecución de $T$ rondas calculamos
+\begin{equation}
+  \mathrm{AV/MiB}=\frac{2^{20}\sum_{t=1}^{T}v_t}{B_T-B_0}.
+\end{equation}
+En cada ronda se aplica $2^{20}v_t/(B_t-B_{t-1})$. Restar $B_0$ descuenta el tráfico anterior a la primera ronda. Los bytes posteriores incluyen distribución, aportes, sondeos y retransmisiones hasta el cierre medido. La métrica se omite si faltan contadores comparables, el denominador es cero o el entrenamiento es tradicional. Permite comparar configuraciones con participación diferente a igual modelo, estrategia y topología de medición. Cada aporte pesa igual en esta métrica y su valor debe leerse junto con F1 macro y duración. El score del selector se calcula antes de agregar, mientras que esta métrica se calcula al cerrar la evaluación.
+
 \section{Resultados del piloto}
 Se completaron \RunCount\ de \PlannedCount\ ejecuciones y \CompleteCount\ condiciones con las tres semillas. Las tablas muestran condiciones completas. En la carpeta \texttt{results} se entregan las mediciones de cada réplica (\texttt{replications.csv}) y el resumen por condición con medias y desviaciones (\texttt{conditions.csv}).
 
@@ -131,6 +138,13 @@ Se completaron \RunCount\ de \PlannedCount\ ejecuciones y \CompleteCount\ condic
 \input{results/fairness.tex}
 \end{table}
 
+\begin{table}[htbp]
+\centering\small\setlength{\tabcolsep}{2.5pt}
+\caption{Métrica propia de aportes válidos por MiB para $\alpha=0.5$. Cada celda resume tres valores por ejecución. Los CSV contienen el cruce completo.}
+\label{tab:efficiency}
+\input{results/efficiency.tex}
+\end{table}
+
 \input{results/observations.tex}
 
 \begin{table}[htbp]
@@ -149,6 +163,8 @@ Se completaron \RunCount\ de \PlannedCount\ ejecuciones y \CompleteCount\ condic
 
 \section{Discusión}
 \input{results/analysis.tex}
+
+La Tabla~\ref{tab:efficiency} presenta la métrica para cada regla de cálculo y política. El dashboard la muestra por ronda y como razón acumulada, junto con las curvas de calidad y tráfico. Para generalizar estos resultados se requieren mediciones de latencia en equipos separados y pruebas repetidas de desconexión.
 
 El agregado síncrono depende de los deltas y de la regla de combinación. Así, la política puede cambiar qué cliente realiza el trabajo y cuánto tarda el intercambio, aun cuando la calidad predictiva apenas cambie. La arquitectura implementada agrega al tráfico de CenFL el envío de actualizaciones al elegido, las sondas de recursos y el retorno del agregado. La Figura~\ref{fig:communication} y la Tabla~\ref{tab:fairness} presentan el costo de esa decisión y la distribución de turnos. Los resultados de loopback no permiten estimar la diferencia en una LAN con CPU, RAM y RTT heterogéneos. Asimismo el índice de Jain de dos rondas no estima equidad sostenida en una sesión larga.
 

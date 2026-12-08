@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from collections import defaultdict
 from itertools import product
@@ -13,6 +14,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 from common.aggregation import EXAM_METHODS
+from common.telemetry import communication_totals
 from tools.exam_study import GROUP, POLICIES, conditions, save_csv, summarize
 
 
@@ -92,6 +94,14 @@ def figures(destination, datasets, lookup):
 def export(study, destination):
     plan = json.loads((study/'plan.json').read_text())
     rows = json.loads((study/'results.json').read_text())
+    for row in rows:
+        if row['architecture']=='traditional' or 'updates_per_mib' in row:
+            continue
+        # The pilot predates the metric. Recompute it from its actual round CSV.
+        with (study/row['run']/'server'/'metrics.csv').open(encoding='utf-8', newline='') as handle:
+            trace = [{key: int(r[key]) for key in ('round','updates_ok','bytes_sent_total','bytes_received_total')}
+                     for r in csv.DictReader(handle)]
+        row.update(communication_totals(trace))
     datasets = plan['datasets']
     planned = len(list(conditions(datasets, plan['profile'])))
     destination.mkdir(parents=True, exist_ok=True)
@@ -127,6 +137,12 @@ def export(study, destination):
         fairness.append([NAMES[dataset],POLICY[policy],metric(row,'jain',digits=3),
                          metric(row,'handoffs',digits=1),metric(row,'delegation_seconds',1000,1)])
     table(destination/'fairness.tex','llrrr',['Dataset','Política','Jain','Cambios','Ida/vuelta (ms)'],fairness)
+    efficiency = []
+    for dataset, method in product(datasets, EXAM_METHODS):
+        groups = [lookup.get((dataset, 'centralized', .5, method, None))]
+        groups += [lookup.get((dataset, 'delegated', .5, method, policy)) for policy in POLICIES]
+        efficiency.append([NAMES[dataset], METHODS[method], *(metric(row, 'updates_per_mib') for row in groups)])
+    table(destination/'efficiency.tex', 'llrrrr', ['Dataset', 'Método', 'CenFL', *POLICY.values()], efficiency)
     comparisons = []
     changes, timing_deltas = [], []
     for dataset in datasets:
@@ -188,6 +204,16 @@ def export(study, destination):
         analysis.append(f'En las corridas federadas, la mediana del tiempo medio de ronda fue {median(fed_times):.2f} s '
                         f'y el máximo fue {max(fed_times):.2f} s. Conservamos todas las corridas y sus desviaciones. '
                         'La dispersión limita las comparaciones de tiempo en el host compartido.')
+    ratios = []
+    for group in matched:
+        reference = next(r.get('updates_per_mib') for r in group if r['architecture']=='centralized')
+        delegated = [r.get('updates_per_mib') for r in group if r['architecture']=='delegated']
+        if reference and all(v is not None for v in delegated):
+            ratios.append(mean(delegated)/reference)
+    if ratios:
+        analysis.append(f'En los {len(ratios)} bloques comparables, la media del cociente de aportes válidos por MiB '
+                        f'de la delegación frente a CenFL fue {mean(ratios):.2f}. '
+                        'La retransmisión de los deltas redujo el rendimiento de la comunicación con el mismo número de aportes.')
     (destination/'analysis.tex').write_text('\n\n'.join(analysis)+'\n', encoding='utf-8')
 
 

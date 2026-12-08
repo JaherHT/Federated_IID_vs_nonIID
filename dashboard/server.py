@@ -16,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from common.telemetry import MIB, communication_totals, round_traffic, valid_updates_per_mib
+
 ROOT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).with_name("web")
 TERMINAL = {"completed", "interrupted", "error"}
@@ -216,6 +218,17 @@ class Repository:
         metrics = read_csv(folder / "metrics.csv")
         client_metrics = read_csv(folder / "client_metrics.csv")
         config = meta.get("config", {})
+        architecture = config.get("architecture", live.get("architecture", "centralized"))
+        communication = communication_totals(metrics) if architecture != "traditional" else {}
+        # Work on copies: read_csv caches the original rows across requests.
+        enriched = [dict(row) for row in metrics]
+        if architecture != "traditional":
+            for previous, current in zip(metrics, enriched[1:]):
+                traffic = round_traffic(previous, current)
+                if traffic is not None:
+                    sent, received = traffic
+                    current.update(sent_mib=sent/MIB, received_mib=received/MIB,
+                                   updates_per_mib=valid_updates_per_mib(current.get("updates_ok"), sent+received))
         ids = set(config.get("expected_client_ids", [])) | set(live.get("clients", {}))
         ids |= {r["client_id"] for r in client_metrics} | set(summary.get("clients_seen", {}))
         clients = []
@@ -259,10 +272,10 @@ class Repository:
                 "model_params": meta.get("model_params", live.get("model_params")),
                 "public_samples": meta.get("public_samples"), "started_at": meta.get("started_at"),
                 "dataset": meta.get("dataset", live.get("dataset", "unknown")),
-                "architecture": config.get("architecture", live.get("architecture", "centralized")),
+                "architecture": architecture,
                 "aggregation_history": live.get("aggregation_history", summary.get("aggregation_history", [])),
                 "selection_count": live.get("selection_count", summary.get("selection_count", {})),
-                "config": safe_config, "metrics": metrics, "clients": clients,
+                "config": safe_config, "metrics": enriched, "communication": communication, "clients": clients,
                 "events": events, "artifacts": artifacts}
 
 

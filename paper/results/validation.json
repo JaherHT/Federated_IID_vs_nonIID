@@ -91,5 +91,19 @@
         ]
       }
     ]
+  },
+  "telemetry_validation": {
+    "architectures_live_tested": [
+      "traditional",
+      "centralized",
+      "delegated"
+    ],
+    "animated_new_evaluations": true,
+    "mobile_and_reduced_motion": "PASS",
+    "unit_tests_passed": 28,
+    "failover_retested": "PASS",
+    "federated_replicates_with_av_per_mib": 720,
+    "federated_conditions_with_mean_and_sd": 240,
+    "paper_pages": 8
   }
 }

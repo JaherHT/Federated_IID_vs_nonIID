@@ -87,6 +87,10 @@ def main():
             page.get_by_role('button',name='Entrenamiento',exact=False).click()
             page.locator('#page-training').wait_for(state='visible')
             assert page.locator('#rounds-table tbody tr').count()>1
+            assert page.locator('#traffic-chart svg').count()==1
+            assert page.locator('#efficiency-chart svg').count()==1
+            assert 'AV/MiB' in page.locator('#efficiency-total').inner_text()
+            assert page.locator('#timing-chart svg').count()==1
             with page.expect_download() as downloaded:
                 page.get_by_role('button',name='Descargar métricas CSV').click()
             assert downloaded.value.suggested_filename=='metrics.csv'
@@ -104,6 +108,7 @@ def main():
             assert page.locator('#candidate-panel').is_visible()
             assert page.locator('#candidate-table tbody tr').count()>0
             assert page.locator('#election-table tbody tr').count()>0
+            assert page.locator('#election-timeline .election-event').count()>0
             page.screenshot(path=str(args.output/'delegated.png'),full_page=False)
             page.get_by_role('button',name='Vista general',exact=False).click()
             page.locator('#topology-round').select_option('1')

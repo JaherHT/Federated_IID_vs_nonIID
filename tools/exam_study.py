@@ -23,6 +23,7 @@ from common.aggregation import EXAM_METHODS
 from common.data import make_loader, load_meta
 from common.model import build_model
 from common.monitoring import RunMonitor
+from common.telemetry import communication_totals
 from data.benchmark_sources import (class_counts, dirichlet_partition,
                                     js_divergence_base2, normalized_entropy)
 from server.server import Server
@@ -34,7 +35,7 @@ POLICIES = ('round_robin', 'lottery', 'adaptive')
 CLIENT_IDS = ('c1', 'c2', 'c3', 'c4')
 TRAINING = {'local_epochs': 1, 'batch_size': 64, 'lr': .001, 'optimizer': 'adam'}
 GROUP = ('dataset', 'architecture', 'alpha', 'method', 'policy')
-METRICS = ('accuracy', 'macro_f1', 'loss', 'round_seconds', 'study_seconds',
+METRICS = ('accuracy', 'macro_f1', 'loss', 'round_seconds', 'study_seconds', 'updates_per_mib',
            'bytes_sent', 'bytes_received', 'application_bytes', 'aggregation_seconds',
            'delegation_seconds', 'jain', 'handoffs', 'failed_attempts', 'entropy', 'js_divergence')
 
@@ -125,7 +126,7 @@ def traditional(pool, meta, arch, seed, rounds, output, on_epoch=None):
     for epoch in range(rounds+1):
         step = time.perf_counter()
         if on_epoch:
-            on_epoch(epoch)
+            on_epoch(epoch, 'collecting' if epoch else 'evaluating')
         if epoch:
             # Match FedAvg clients' per-round optimizer reset and example passes.
             model.train()
@@ -134,10 +135,12 @@ def traditional(pool, meta, arch, seed, rounds, output, on_epoch=None):
                 optimizer.zero_grad()
                 torch.nn.functional.cross_entropy(model(x), y).backward()
                 optimizer.step()
+        if on_epoch and epoch:
+            on_epoch(epoch, 'evaluating')
         rows.append({'round': epoch, **quality(model, pool/'test.npz', meta['num_classes']),
                      'wall_s': time.perf_counter()-step})
         if on_epoch:
-            on_epoch(epoch, rows[-1])
+            on_epoch(epoch, 'recorded', rows[-1])
     output.mkdir(parents=True, exist_ok=True)
     save_csv(output/'learning.csv', rows)
     if on_epoch:
@@ -220,6 +223,7 @@ def federated(dataset, pool, split, distribution, meta, arch, condition, args, o
         raise RuntimeError('Agregador inválido en CenFL')
     roles = [chosen.count(cid) for cid in CLIENT_IDS]
     return {**quality(server.model, pool/'test.npz', meta['num_classes']),
+            **communication_totals(server.metrics_rows),
             'round_seconds': mean(r['wall_s'] for r in rows), 'study_seconds': duration,
             'bytes_sent': last['bytes_sent_total'], 'bytes_received': last['bytes_received_total'],
             'application_bytes': last['bytes_sent_total']+last['bytes_received_total'],
