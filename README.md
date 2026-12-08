@@ -4,6 +4,7 @@ Compare pooled training, centralized federated learning (CenFL), and
 coordinator-assisted federated learning on four datasets. A live dashboard
 shows training, traffic, aggregator elections, and recovery events.
 
+[GitHub repository](https://github.com/JaherHT/Federated_IID_vs_nonIID) ·
 [Dashboard guide](dashboard/README.md) · [English paper and evidence](paper/README.md) ·
 [Exam demonstration (Spanish)](EXAMEN_FINAL.md) · [Scientific review response (Spanish)](REVISION.md)
 

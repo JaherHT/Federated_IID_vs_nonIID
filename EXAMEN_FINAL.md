@@ -1,5 +1,7 @@
 # Reproducción y defensa del examen
 
+[Repositorio del proyecto en GitHub](https://github.com/JaherHT/Federated_IID_vs_nonIID)
+
 Cada ejecución usa un dataset. El piloto y la comparación de convergencia usan cuatro clientes. El coordinador fijo de CenFL calcula la agregación. En el modo semidescentralizado un cliente elegido la calcula y el coordinador retransmite y evalúa. Si el agregador cae, otro cliente puede completar la misma ronda con los aportes válidos recibidos. La caída del coordinador requiere reiniciar el experimento.
 
 ## Preparación y demostración
