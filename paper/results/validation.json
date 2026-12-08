@@ -103,7 +103,14 @@
     "unit_tests_passed": 28,
     "failover_retested": "PASS",
     "federated_replicates_with_av_per_mib": 720,
-    "federated_conditions_with_mean_and_sd": 240,
-    "paper_pages": 8
+    "federated_conditions_with_mean_and_sd": 240
+  },
+  "paper_validation": {
+    "language": "English",
+    "template": "MDPI Engineering Proceedings",
+    "pages": 11,
+    "figures": 9,
+    "compile_and_visual_review": "PASS",
+    "measured_result_csvs_unchanged": true
   }
 }

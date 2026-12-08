@@ -1,0 +1,32 @@
+\begin{tikzpicture}[
+  >=Stealth, font=\small, flow/.style={->,thick}, packet/.style={flow,draw=blue!60!black},
+  delegate/.style={flow,draw=teal!75!black}, stage/.style={draw=black!25,rounded corners=2pt,
+    fill=black!2,align=center,minimum height=10mm,text width=24mm,inner sep=2pt},
+  line label/.style={fill=white,font=\scriptsize,align=center,inner sep=1pt}
+]
+  \node[anchor=west,font=\bfseries\small] at (0,0) {(a) Pooled training};
+  \node[stage] (pool) at (1.35,-.75) {Private\\training pool};
+  \node[stage] (train) at (5.45,-.75) {Server trains one model};
+  \node[stage] (testa) at (9.55,-.75) {Held-out test\\on the server};
+  \draw[flow,draw=black!55] (pool) -- node[line label,above]{examples} (train);
+  \draw[flow] (train) -- node[line label,above]{model} (testa);
+
+  \node[anchor=west,font=\bfseries\small] at (0,-1.75) {(b) Centralized federated learning (CenFL)};
+  \node[stage,fill=blue!5] (localb) at (1.35,-2.55) {Four clients train on disjoint shards};
+  \node[stage,fill=blue!5] (fixed) at (5.45,-2.55) {Fixed server aggregates};
+  \node[stage] (testb) at (9.55,-2.55) {Held-out test\\on the server};
+  \draw[packet] (localb.east) -- node[line label,above]{deltas} (fixed.west);
+  \draw[packet] ([yshift=-3mm]fixed.west) -- node[line label,below]{global weights} ([yshift=-3mm]localb.east);
+  \draw[flow] (fixed) -- node[line label,above]{model} (testb);
+
+  \node[anchor=west,font=\bfseries\small] at (0,-3.55) {(c) Semidecentralized computation with a coordinator relay};
+  \node[stage,fill=blue!5] (localc) at (1.35,-4.35) {Four clients train on disjoint shards};
+  \node[stage,fill=blue!5] (relay) at (5.45,-4.35) {Coordinator\\relays and commits};
+  \node[stage] (testc) at (9.55,-4.35) {Held-out test\\on the server};
+  \node[stage,fill=teal!10,draw=teal!65!black] (selected) at (5.45,-6.02) {Elected client aggregates};
+  \draw[packet] (localc.east) -- node[line label,above]{deltas} (relay.west);
+  \draw[packet] ([yshift=-3mm]relay.west) -- node[line label,below]{global weights} ([yshift=-3mm]localc.east);
+  \draw[flow] (relay) -- node[line label,above]{model} (testc);
+  \draw[delegate] ([xshift=-4mm]relay.south) -- node[line label,left]{validated deltas} ([xshift=-4mm]selected.north);
+  \draw[delegate] ([xshift=4mm]selected.north) -- node[line label,right]{aggregate} ([xshift=4mm]relay.south);
+\end{tikzpicture}

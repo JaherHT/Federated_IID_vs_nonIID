@@ -1,183 +1,212 @@
 \documentclass[engproc,proceedingpaper,submit,moreauthors]{Definitions/mdpi}
-\usetikzlibrary{arrows.meta,positioning}
+\usepackage{placeins}
+\usetikzlibrary{arrows.meta}
 \setlength{\headheight}{15pt}
-\renewcommand{\contentleftcolumn}{\leftcolFont Trabajo de curso\\Aprendizaje de Máquinas\\Diciembre de 2026}
+\renewcommand{\contentleftcolumn}{\leftcolFont Course paper\\Machine Learning\\December 2026}
 \AtBeginDocument{%
-  \fancyhead[L]{\footnotesize Examen final de Aprendizaje de Máquinas}%
+  \fancyhead[L]{\footnotesize Machine Learning Final Project}%
+  \fancyhead[R]{\footnotesize \thepage\ of \pageref*{LastPage}}%
   \fancyfoot[R]{}%
-  \fancypagestyle{plain}{\fancyhf{}\renewcommand{\footrulewidth}{0.4pt}%
-    \fancyfoot[L]{\footnotesize Trabajo de curso} \fancyfoot[R]{\footnotesize\thepage}}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+  \fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0.4pt}%
+    \fancyfoot[L]{\footnotesize Course paper} \fancyfoot[R]{\footnotesize\thepage}}%
 }
 \input{results/values.tex}
-\Title{Selección de agregadores por recursos en aprendizaje federado semidescentralizado con datos no IID}
-\Author{Darío Pomasqui, Jaher, Rolando y Mayte}
-\AuthorNames{Darío Pomasqui, Jaher, Rolando y Mayte}
-\address{Asignatura de Aprendizaje de Máquinas, 8.º semestre. Docente: Juan Astudillo.}
-\abstract{Comparamos entrenamiento tradicional, aprendizaje federado centralizado y agregación federada delegada a un cliente. Proponemos una puntuación que combina CPU, memoria, tiempo de respuesta, fiabilidad reciente y reparto del rol. FedAvg, mediana por coordenada y mediana geométrica se evalúan con cuatro datasets y particiones IID y Dirichlet. El estudio piloto ejecutó \RunCount\ corridas sobre un presupuesto común de \TrainSize\ muestras privadas y \StudyRounds\ pases por ejemplo, con las semillas 42, 43 y 44. Medimos exactitud, F1 macro, tiempo de ronda, bytes de aplicación y equidad. Definimos aportes válidos por MiB para relacionar la participación efectiva con el tráfico de aplicación. \input{results/observations.tex} Las medidas locales caracterizan el arranque de la implementación.}
-\keyword{aprendizaje federado; selección del agregador; distribución Dirichlet; mediana geométrica; costo de comunicación}
+\Title{Resource-Aware Aggregator Selection in Semidecentralized Federated Learning under Non-IID Data}
+\Author{Darío Pomasqui, Jaher, Rolando and Mayte}
+\AuthorNames{Darío Pomasqui, Jaher, Rolando and Mayte}
+\address{Machine Learning, eighth semester. Instructor: Juan Astudillo.}
+\abstract{We compare pooled training, centralized federated learning, and federated learning with computation delegated to an elected client. The adaptive selector combines available CPU and memory, application round-trip time, recent reliability, and prior assignments. The pilot comprises \RunCount\ runs on Fashion-MNIST, KMNIST, UCI HAR, and MNIST, with three seeds per condition and a common budget of \TrainSize\ training examples and \StudyRounds\ passes per example. It crosses FedAvg, coordinate median, and geometric median with IID and Dirichlet partitions, and three selection policies in delegated mode. We evaluate predictive quality, latency, assignment fairness, and valid updates per MiB. \input{results/observations.tex} A separate disconnect test confirms that a replacement aggregator can finish the interrupted round.}
+\keyword{federated learning; aggregator selection; Dirichlet partitioning; geometric median; communication efficiency}
+
 \begin{document}
 
-\section{Introducción}
-En entrenamiento tradicional, una máquina reúne los datos y ajusta el modelo con todos los ejemplos. En aprendizaje federado, cada participante entrena con su parte y envía actualizaciones. FedAvg combina esos aportes ponderándolos por número de ejemplos \citep{mcmahan2017}. Un coordinador fijo puede efectuar la combinación, o puede delegarla temporalmente en un cliente. La decisión de dónde agregar afecta el trabajo asignado y las rutas de comunicación. Cuando ambas variantes aceptan exactamente los mismos aportes y usan la misma regla de combinación, producen la misma actualización salvo diferencias numéricas.
+\section{Introduction}
+Pooled training places all training examples on one machine. Federated learning keeps examples at their respective clients and exchanges model updates. FedAvg combines those updates in proportion to local sample counts \citep{mcmahan2017}. A fixed coordinator can compute the aggregate, or it can temporarily assign the computation to a client. In a synchronous round with the same accepted updates and aggregation rule, changing the computing node should preserve the model update within numerical tolerance. It can still change communication, runtime, and assignment balance.
 
-Estudiamos tres preguntas. Primero, cómo cambia la calidad predictiva con la heterogeneidad y el método de agregación. Segundo, cuánto cuesta delegar el cálculo en la arquitectura implementada. Tercero, cómo se reparten las rondas completadas entre clientes con round-robin, lotería y un selector adaptativo. El monitor en vivo permite observar el rol asignado, la puntuación y la recuperación ante fallos del agregador.
+We ask how predictive quality varies with data heterogeneity and the aggregation rule, how much traffic delegation adds in the implemented relay architecture, and how round-robin, lottery, and adaptive selection distribute assignments. The study pairs configurations across datasets, partitions, methods, and seeds. A live dashboard shows training, measured traffic, the elected aggregator, and recovery after a disconnect.
 
-\section{Trabajos relacionados}
-McMahan et al. \citep{mcmahan2017} introducen el promedio federado de modelos locales. Hsu et al. \citep{hsu2019} controlan el grado de heterogeneidad de etiquetas mediante Dirichlet. Yin et al. \citep{yin2018} analizan agregadores robustos basados en estadísticos por coordenada. Pillutla et al. \citep{pillutla2022} estudian la mediana geométrica de actualizaciones federadas. En este trabajo la mediana por coordenada y la geométrica ofrecen dos reglas de combinación distintas en cuatro clientes. Las propiedades teóricas de esos trabajos corresponden a sus supuestos. Este piloto no inyecta actualizaciones adversarias.
+\section{Related Work}
+McMahan et al. \citep{mcmahan2017} introduce federated averaging. Hsu et al. \citep{hsu2019} vary label heterogeneity using Dirichlet sampling. Yin et al. \citep{yin2018} analyze robust coordinate-wise aggregation, and Pillutla et al. \citep{pillutla2022} study geometric-median aggregation of federated updates. Their results motivate two alternatives to FedAvg. Our pilot uses ordinary training updates and measures the behavior of these rules under heterogeneous data with four clients.
 
-Nishio y Yonetani \citep{nishio2019} emplean recursos del dispositivo para seleccionar participantes de entrenamiento. Nuestra política utiliza mediciones de recursos para asignar el rol de agregador entre clientes que ya aportaron. La equidad de las asignaciones se mide con el índice de Jain \citep{jain1984}.
+Nishio and Yonetani \citep{nishio2019} use device resources to select participants for federated training. Here resource measurements inform a separate decision: which participating client computes the aggregate. We use Jain's index \citep{jain1984} to quantify how evenly completed aggregation jobs are assigned.
 
-\section{Metodología}
-\subsection{Paradigmas y flujo del sistema}
-El tradicional entrena en un servidor con el pool completo de la condición. En CenFL, cuatro clientes entrenan sobre particiones disjuntas. El coordinador distribuye los pesos, recibe los deltas, calcula el agregado y evalúa el nuevo modelo. En la variante delegada, el coordinador reenvía los deltas al cliente elegido y recibe su resultado. El cliente ejecuta el cálculo completo. El coordinador valida la forma, los valores y los contribuyentes del resultado, actualiza el modelo y lo evalúa. La Figura~\ref{fig:system} distingue los tres flujos.
+\section{Methodology}
+\subsection{Training architectures}
+Figure~\ref{fig:system} distinguishes where examples reside and where the aggregate is computed. Pooled training runs on one server. In centralized federated learning (CenFL), four clients train on disjoint shards and a fixed server combines the updates. In the semidecentralized variant, the coordinator broadcasts weights, validates incoming deltas, and sends the accepted deltas to an elected client. That client computes and returns the aggregate. The coordinator validates the response, commits the new model, and evaluates it on the held-out test set.
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[>=Stealth,box/.style={draw=blue!45!black,rounded corners=3pt,fill=blue!5,minimum height=9mm,align=center,font=\small},node distance=8mm and 8mm]
-\node[box] (d1) {Pool de datos};
-\node[box,right=of d1] (s1) {Servidor\, entrena};
-\node[box,right=of s1] (e1) {Test común};
-\node[box,below=of d1] (d2) {Cuatro clientes};
-\node[box,below=of s1] (s2) {Servidor\, agrega};
-\node[box,below=of e1] (e2) {Test común};
-\node[box,below=of d2] (d3) {Cuatro clientes};
-\node[box,below=of s2] (s3) {Coordinador};
-\node[box,below=of e2] (e3) {Test común};
-\node[box,below=6mm of s3,fill=green!9] (client) {Cliente elegido\, agrega};
-\draw[->] (d1) -- (s1); \draw[->] (s1) -- (e1);
-\draw[<->] (d2) -- (s2); \draw[->] (s2) -- (e2);
-\draw[<->] (d3) -- (s3); \draw[->] (s3) -- (e3);
-\draw[<->] (s3) -- (client);
-\end{tikzpicture}
-\caption{De arriba hacia abajo: entrenamiento tradicional, CenFL y federación con agregación delegada. Los dos paradigmas federados intercambian pesos y deltas con el coordinador.}
+\resizebox{\linewidth}{!}{\input{figures/architectures.tex}}
+\caption{Implemented architectures. The gray arrow carries training examples into pooled training. Blue links carry weights or deltas and teal links carry the delegated job and response. All branches use the same held-out test set within a dataset. The elected client is one of the four training clients.}
 \label{fig:system}
 \end{figure}
 
-La arquitectura delegada conserva el coordinador como intermediario. El mensaje de agregación lleva los deltas individuales. No hay conexiones P2P directas entre clientes. Si el elegido se desconecta durante el cálculo, la elección se vuelve a realizar entre los candidatos disponibles y se reutilizan los aportes válidos. El coordinador sigue siendo un punto único de fallo. El cifrado de transporte protege las tramas en tránsito, mientras que el cliente elegido puede leer los aportes necesarios para combinar.
+The delegated implementation uses a coordinator relay. If the elected client disconnects mid-job, the coordinator retains the accepted deltas and may assign the same job to another eligible client. A coordinator failure still interrupts the run. Transport encryption protects application frames in transit. The chosen aggregator receives individual updates in order to combine them.
 
-\subsection{Datos, particiones y presupuesto}
-Se prepararon cuatro conjuntos con test oficial separado. MNIST \citep{lecun1998}, Fashion-MNIST \citep{xiao2017} y KMNIST \citep{clanuwat2018} contienen imágenes de $28\times28$ pixels y diez clases. UCI HAR \citep{anguita2013} contiene 561 variables y seis actividades. En imágenes, cada pool privado completo contiene 58\,000 ejemplos, el público 2\,000 y el test 10\,000. UCI HAR tiene 7112, 240 y 2947, respectivamente. Se ajusta la normalización solo con el pool privado completo de cada dataset. El conjunto público separado se conserva por compatibilidad con la estrategia de logits, pero los resultados del artículo usan pesos y deltas.
+\subsection{Datasets, partitions, and models}
+MNIST \citep{lecun1998}, Fashion-MNIST \citep{xiao2017}, and KMNIST \citep{clanuwat2018} contain grayscale \(28\times28\) images with ten classes. UCI HAR \citep{anguita2013} contains 561 sensor features and six activity classes. For each image dataset the prepared private pool, public pool, and official test set contain 58,000, 2,000, and 10,000 examples. UCI HAR has 7112, 240, and 2947 examples, respectively. Normalization is fitted on the complete private training pool. The reported experiments use parameter deltas and do not train on the public pool.
 
-El piloto toma \TrainSize\ ejemplos privados y \TestSize\ de test por dataset con índices fijos entre condiciones (semillas 2026 y 2027, respectivamente). IID divide una permutación en cuatro partes. En Dirichlet, por cada clase se sortean proporciones de los cuatro clientes con el vector simétrico $(\alpha,\alpha,\alpha,\alpha)$, para $\alpha\in\{10,1,0.5,0.1\}$. Se repite el sorteo si algún cliente queda por debajo del mínimo de 8 ejemplos para este presupuesto. Se comprueba que toda muestra privada pertenezca a exactamente un cliente. Se registran conteos por clase, entropía normalizada de etiquetas y divergencia de Jensen--Shannon respecto al pool.
+The pilot draws \TrainSize\ private training examples and \TestSize\ test examples per dataset from fixed indices across conditions (sampling seeds 2026 and 2027). IID partitions split a random permutation into four shards. For a non-IID partition, each class is apportioned using proportions drawn from a symmetric Dirichlet distribution with parameters \((\alpha,\alpha,\alpha,\alpha)\), where \(\alpha\in\{10,1,0.5,0.1\}\). We redraw when a shard has fewer than eight examples at this budget and verify that each example is assigned to exactly one client. We record label counts, normalized label entropy, and Jensen--Shannon divergence from the pooled label distribution.
 
-La CNN tiene dos bloques de convolución y max-pooling, con 16 y 32 canales, y una salida lineal. Para UCI HAR se usa una MLP con capas ocultas de 128 y 64 unidades. Cada condición de un mismo dataset y semilla parte de los mismos pesos iniciales. Adam usa tasa $10^{-3}$ y lotes de hasta 64 ejemplos, con reinicio de su estado al comienzo de cada ronda o época. Una época del tradicional y una ronda federada procesan la misma cantidad global de ejemplos, aunque el número de pasos y el orden de minibatches pueden diferir por la división entre clientes. Se fijan \StudyRounds\ épocas tradicionales y \StudyRounds\ rondas de una época local para el piloto. La referencia tradicional se ejecuta una vez por dataset y semilla, sin cruzarla con políticas, métodos o $\alpha$.
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/model_architectures.tex}}
+\caption{Neural network architectures shared across paradigms. The CNN uses \(3\times3\) padded convolutions and \(2\times2\) max pooling. The MLP maps sensor features to six class logits.}
+\label{fig:models}
+\end{figure}
 
-\subsection{Agregación}
-Sea $\Delta_k$ la actualización del cliente $k$, $n_k$ el número de ejemplos y $S_t$ el conjunto de aportes aceptados en la ronda $t$. En las tres reglas, el modelo global se actualiza sumando el delta agregado al vector actual.
+Figure~\ref{fig:models} describes the models. Runs within a dataset and seed start from the same weights. Adam uses a learning rate of \(10^{-3}\) and batches of at most 64 examples. Its state resets at the beginning of each pooled epoch or federated round. The pilot uses \StudyRounds\ pooled epochs and \StudyRounds\ federated rounds of one local epoch each. The paradigms process the same number of training examples per pass, with differences in minibatch order and step count due to the partition. Pooled training is repeated per dataset and seed, independently of method, policy, or \(\alpha\).
+
+\subsection{Aggregation rules}
+Let \(\Delta_k\) denote client \(k\)'s parameter delta, \(n_k\) its sample count, and \(S_t\) the accepted clients in round \(t\). The coordinator adds the aggregate to the current model.
 \begin{enumerate}
-\item \textbf{FedAvg.} $\Delta=\sum_{k\in S_t} n_k\Delta_k/\sum_{i\in S_t}n_i$. Pondera el objetivo por cantidad de ejemplos.
-\item \textbf{Mediana por coordenada.} $\Delta_j=\operatorname{mediana}_{k\in S_t}(\Delta_{k,j})$. Trata cada coordenada por separado y da el mismo peso a cada cliente.
-\item \textbf{Mediana geométrica ponderada.} Aproxima $\arg\min_z\sum_{k\in S_t} n_k\lVert z-\Delta_k\rVert_2$. Usa el vector completo de parámetros, inicia con FedAvg y aplica hasta 20 pasos de Weiszfeld suavizados con distancia mínima $10^{-6}$. Se detiene si el cambio de la estimación es menor o igual a $10^{-6}$.
+\item \textbf{FedAvg.} \(\Delta=\sum_{k\in S_t}n_k\Delta_k/\sum_{i\in S_t}n_i\). Samples determine each client's weight.
+\item \textbf{Coordinate median.} \(\Delta_j=\operatorname{median}_{k\in S_t}(\Delta_{k,j})\). Each coordinate is treated independently and clients receive equal weight.
+\item \textbf{Weighted geometric median.} The complete parameter vector is used to approximate \(\arg\min_z \sum_{k\in S_t}n_k\lVert z-\Delta_k\rVert_2\). The procedure starts from FedAvg and runs up to 20 smoothed Weiszfeld steps. The distance floor is \(10^{-6}\), and the iterations stop when the estimate changes by at most \(10^{-6}\).
 \end{enumerate}
-Con cuatro clientes, la media recortada simétrica al 25\% y la mediana por coordenada promedian los mismos dos valores centrales. La mediana geométrica considera distancias conjuntas y evita que dos reglas del estudio sean idénticas por construcción.
 
-\subsection{Políticas y puntuación propuesta}
-Round-robin recorre las identidades registradas y omite candidatos ausentes. La lotería selecciona uniformemente entre candidatos activos con un generador sembrado. La política adaptativa maximiza la siguiente suma sobre candidatos con mediciones válidas:
+With four updates, a symmetric 25\% trimmed mean averages the same two central values as the coordinate median. The geometric median gives a distinct comparison by using joint distances across parameters.
+
+\subsection{Aggregator selection and round protocol}
+Round-robin advances through registered IDs, skipping unavailable candidates. Lottery draws uniformly among active candidates using a seeded generator. In adaptive mode, an eligible client with valid measurements is scored as follows:
 \begin{equation}
-  s_k=0.30(1-u_k/100)+0.20(1-m_k/100)+\frac{0.25}{1+\ell_k/100}
-      +0.15r_k+\frac{0.10}{1+q_k}.
+s_k=0.30(1-u_k/100)+0.20(1-m_k/100)+\frac{0.25}{1+\ell_k/100}
+    +0.15r_k+\frac{0.10}{1+q_k}.
 \end{equation}
-Aquí $u_k$ y $m_k$ son los porcentajes de CPU y RAM ocupadas del host, $\ell_k$ es la ida y vuelta de una sonda de aplicación en milisegundos, $r_k$ es la fracción de aportes válidos entre los últimos 20 resultados disponibles y $q_k$ cuenta elecciones previas, incluidas las fallidas. Se remiden recursos antes de cada intento de elección. Se desempata por identificador. Las ponderaciones son una decisión de diseño fijada antes del estudio. CPU y RAM suman 0.50 por el costo de materializar y combinar los deltas, 0.25 premia respuesta a la sonda y el resto favorece fiabilidad y reparto del rol. La penalización por elecciones repetidas es suave. La escala del RTT da la mitad de su contribución a 100 ms. En loopback, las diferencias de RTT y de memoria libre pueden ser pequeñas.
+Here \(u_k\) and \(m_k\) are host CPU and RAM utilization percentages. \(\ell_k\) is the application probe round-trip time in milliseconds. \(r_k\) is the valid-update fraction over the last 20 available outcomes, and \(q_k\) counts past selections, including failed attempts. The coordinator selects the highest score and breaks ties by client ID. The weights were fixed before the pilot. CPU and memory together account for half the score because the job materializes and combines multiple deltas. The RTT term reaches half its maximum at 100 ms. The remaining terms reward recent success and reduce repeated assignments.
 
-\subsection{Diseño y mediciones}
-Cada fila de una condición completa resume tres repeticiones (42, 43 y 44) con media y desviación estándar muestral. La matriz contempla cuatro datasets, cinco distribuciones, tres métodos y una ejecución CenFL más tres políticas delegadas por bloque. Son 720 corridas federadas y 12 tradicionales. Los experimentos se ejecutan secuencialmente en un Intel Core i7-1255U con Windows. El coordinador y los cuatro clientes del piloto usan el protocolo TCP real con cifrado en loopback, como tareas de un proceso de evaluación. La demostración admite procesos y máquinas independientes. Se usa una semilla distinta por cliente para el orden de lotes. No se introduce pausa entre rondas en las mediciones.
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/round_protocol.tex}}
+\caption{Message sequence for a delegated round. A retry reuses the accepted updates for that round. The coordinator remains responsible for committing the result and evaluating the model.}
+\label{fig:protocol}
+\end{figure}
 
-Exactitud, F1 macro y pérdida de entropía cruzada se calculan en el mismo test separado. F1 macro pondera por igual las clases. El tiempo de ronda incluye distribución, entrenamiento, recolección, agregación y evaluación. Se contabilizan los bytes de aplicación de ida y vuelta, incluido cifrado y framing hasta la última evaluación. No se incluyen cabeceras TCP/IP ni el mensaje final posterior a la evaluación. En tradicional no se contabiliza la reunión inicial de datos. Para las políticas se registra el tiempo de la solicitud de agregado completo, el número de cambios entre elegidos que completaron y $J=(\sum_k a_k)^2/(4\sum_k a_k^2)$, donde $a_k$ cuenta rondas agregadas con éxito.
+Figure~\ref{fig:protocol} shows the sequence of synchronous operations. If a job fails, the coordinator probes the remaining candidates and selects a replacement. The dashboard records each attempt as selected, failed, or completed.
 
-\subsection{Métrica propia: aportes válidos por MiB}
-Definimos el rendimiento de comunicación en aportes aceptados por mebibyte. Sea $v_t$ el número de actualizaciones válidas de la ronda $t$ y $B_t$ la suma acumulada de bytes enviados y recibidos por el coordinador hasta su evaluación. Para una ejecución de $T$ rondas calculamos
+\subsection{Experimental design and metrics}
+The federated design crosses four datasets, five partitions, three methods, and four aggregation settings per block: CenFL and three delegated policies. There are 720 federated runs and 12 pooled baselines. The seeds are 42, 43, and 44. We report means and sample standard deviations within conditions. Runs execute sequentially on an Intel Core i7-1255U host with Windows. The coordinator and clients exchange actual encrypted TCP messages over loopback as tasks in one study process. Each client has a separate seed for minibatch order. The measured runs use zero artificial delay between rounds.
+
+We measure accuracy, macro F1, and cross-entropy on the held-out test set. Round time covers distribution, local training, collection, aggregation, and evaluation. Traffic counters sum application frames sent and received by the coordinator through the last evaluation, including encryption and framing. TCP/IP headers and the final completion message fall outside this window. Pooled training reports traffic within the local training loop and excludes the initial cost of pooling. We also report delegated job time, the number of changes between successful aggregators, and Jain's index \(J=(\sum_k a_k)^2/(4\sum_k a_k^2)\), where \(a_k\) counts completed assignments for client \(k\).
+
+\subsection{Proposed metric: valid updates per MiB}
+Let \(v_t\) denote accepted updates in round \(t\) and \(B_t\) cumulative application bytes in both directions at its evaluation. Communication yield for a \(T\)-round run is
 \begin{equation}
-  \mathrm{AV/MiB}=\frac{2^{20}\sum_{t=1}^{T}v_t}{B_T-B_0}.
+\mathrm{VU/MiB}=\frac{2^{20}\sum_{t=1}^{T}v_t}{B_T-B_0}.
 \end{equation}
-En cada ronda se aplica $2^{20}v_t/(B_t-B_{t-1})$. Restar $B_0$ descuenta el tráfico anterior a la primera ronda. Los bytes posteriores incluyen distribución, aportes, sondeos y retransmisiones hasta el cierre medido. La métrica se omite si faltan contadores comparables, el denominador es cero o el entrenamiento es tradicional. Permite comparar configuraciones con participación diferente a igual modelo, estrategia y topología de medición. Cada aporte pesa igual en esta métrica y su valor debe leerse junto con F1 macro y duración. El score del selector se calcula antes de agregar, mientras que esta métrica se calcula al cerrar la evaluación.
+For a single round the denominator is \(B_t-B_{t-1}\) and the numerator is \(2^{20}v_t\). Subtracting \(B_0\) removes traffic counted before the initial evaluation. The later bytes include broadcasts, updates, probes, and relay traffic. The metric is undefined with zero bytes or incomplete counters and applies to federated training. All valid updates count equally, so predictive quality and duration remain separate metrics. VU/MiB is computed after evaluation; the adaptive score is calculated before aggregation.
 
-\section{Resultados del piloto}
-Se completaron \RunCount\ de \PlannedCount\ ejecuciones y \CompleteCount\ condiciones con las tres semillas. Las tablas muestran condiciones completas. En la carpeta \texttt{results} se entregan las mediciones de cada réplica (\texttt{replications.csv}) y el resumen por condición con medias y desviaciones (\texttt{conditions.csv}).
+\section{Pilot Results}
+We completed \RunCount\ of \PlannedCount\ runs across \CompleteCount\ conditions, each with three seeds. The supplementary CSVs give all replications and the per-condition means and standard deviations. The figures use logged results from these runs and the separately recorded disconnect demonstration.
 
-\begin{table}[htbp]
-\centering\small
-\caption{Tradicional y federado con FedAvg y Dirichlet $\alpha=0.5$. Media $\pm$ desviación estándar muestral. Los bytes del tradicional corresponden al bucle de entrenamiento local.}
-\label{tab:pilot}
-\setlength{\tabcolsep}{3pt}
-\input{results/baseline.tex}
-\end{table}
+\subsection{Partitions and predictive performance}
+Figures~\ref{fig:partitions} and~\ref{fig:distribution} show observed label distributions and partition diagnostics. Figure~\ref{fig:learning} compares the short pooled and federated learning traces. The federated curves overlap at the plotted scale. Figure~\ref{fig:heterogeneity} reports macro F1 for the three CenFL aggregation rules across datasets and partition settings. Tables~\ref{tab:pilot} and~\ref{tab:cross} show the matched endpoints at \(\alpha=0.5\).
 
-\begin{table}[htbp]
-\centering\small
-\caption{F1 macro en el cruce de método y política, $\alpha=0.5$. Cada celda usa las mismas tres semillas.}
-\label{tab:cross}
-\setlength{\tabcolsep}{2.5pt}
-\input{results/crossing.tex}
-\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/client_partitions.pdf}
+\caption{Observed label counts in the Fashion-MNIST training subset for seed 42, under IID and two Dirichlet settings. Each panel contains the same 256 examples assigned to four clients.}
+\label{fig:partitions}
+\end{figure}
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{results/distribution.pdf}
-\caption{Entropía normalizada y divergencia de etiquetas respecto del pool. Las barras muestran la desviación entre las tres semillas.}
+\caption{Normalized label entropy and Jensen--Shannon divergence from the private pool. Error bars show the sample standard deviation over three partition seeds.}
 \label{fig:distribution}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{results/heterogeneity.pdf}
-\caption{F1 macro de CenFL por dataset, método y heterogeneidad. Barras de error: desviación estándar de tres semillas.}
-\label{fig:heterogeneity}
+\includegraphics[width=\linewidth]{results/learning_trace.pdf}
+\caption{Fashion-MNIST test accuracy over two training passes. Federated curves use FedAvg and \(\alpha=0.5\). Markers show the means of three seeds and error bars show one sample standard deviation.}
+\label{fig:learning}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
+\includegraphics[width=\linewidth]{results/heterogeneity.pdf}
+\caption{CenFL macro F1 by dataset, aggregation method, and partition. Error bars show one sample standard deviation over three seeds.}
+\label{fig:heterogeneity}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Pooled training and federated FedAvg at \(\alpha=0.5\). Values are mean \(\pm\) sample standard deviation. Pooled traffic is measured inside the local training loop.}
+\label{tab:pilot}
+\input{results/baseline.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small\setlength{\tabcolsep}{2.5pt}
+\caption{Macro F1 across aggregation methods and policies at \(\alpha=0.5\). Each cell uses the same three seeds.}
+\label{tab:cross}
+\input{results/crossing.tex}
+\end{table}
+
+\FloatBarrier
+\subsection{Communication, assignment, and recovery}
+\input{results/observations.tex}
+
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\linewidth]{results/communication.pdf}
-\caption{Tiempo y costo de comunicación de FedAvg con $\alpha=0.5$. Barras de error: desviación estándar de tres semillas.}
+\caption{Round time and application traffic for FedAvg at \(\alpha=0.5\). Error bars show one sample standard deviation over three seeds. Traffic includes application frames through the final evaluation.}
 \label{fig:communication}
 \end{figure}
 
 \begin{table}[htbp]
+\centering\small\setlength{\tabcolsep}{2.5pt}
+\caption{Valid updates per MiB for \(\alpha=0.5\). Each cell summarizes three run-level ratios. The CSV files contain the full factorial comparison.}
+\label{tab:efficiency}
+\input{results/efficiency.tex}
+\end{table}
+
+\begin{table}[htbp]
 \centering\small
-\caption{Equidad, cambios del agregador y duración del encargo delegado en FedAvg con $\alpha=0.5$. En dos rondas, elegir dos clientes diferentes da $J=0.5$ frente a $J=0.25$ al repetir uno.}
+\caption{Fairness, aggregator changes, and delegated job time for FedAvg with \(\alpha=0.5\). With four clients and two rounds, \(J=0.50\) for two different aggregators and \(J=0.25\) for one repeated aggregator.}
 \label{tab:fairness}
 \input{results/fairness.tex}
 \end{table}
 
 \begin{table}[htbp]
-\centering\small\setlength{\tabcolsep}{2.5pt}
-\caption{Métrica propia de aportes válidos por MiB para $\alpha=0.5$. Cada celda resume tres valores por ejecución. Los CSV contienen el cruce completo.}
-\label{tab:efficiency}
-\input{results/efficiency.tex}
-\end{table}
-
-\input{results/observations.tex}
-
-\begin{table}[htbp]
 \centering\small
-\caption{Contrastes descriptivos de las medias. F1 compara $\alpha=0.1$ menos $\alpha=10$ en CenFL con FedAvg. El tiempo de ronda compara adaptativa menos cada referencia para FedAvg con $\alpha=0.5$.}
+\caption{Descriptive contrasts of means. The F1 column compares \(\alpha=0.1\) minus \(\alpha=10\) for CenFL with FedAvg. Time columns compare adaptive minus each reference at \(\alpha=0.5\) with FedAvg.}
 \label{tab:changes}
 \input{results/changes.tex}
 \end{table}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Contribuciones ponderadas al score en la primera ronda de Fashion-MNIST, FedAvg, $\alpha=0.5$, semilla 42. La suma se hizo antes de redondear.}
+\caption{Weighted score contributions in the first round of Fashion-MNIST, FedAvg, \(\alpha=0.5\), seed 42. Scores were summed before rounding.}
 \label{tab:score}
 \input{results/score.tex}
 \end{table}
 
-\section{Discusión}
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/failover_trace.tex}}
+\caption{Recorded UCI HAR disconnect demonstration with geometric median and round-robin. The coordinator reassigned the first round from \(c_1\) to \(c_2\), then elected \(c_3\) and \(c_4\). This trace is separate from the factorial comparison.}
+\label{fig:failover}
+\end{figure}
+
+Figure~\ref{fig:communication} and Table~\ref{tab:efficiency} describe the communication cost of forwarding deltas. Table~\ref{tab:fairness} reports assignment outcomes and Table~\ref{tab:score} exposes the score of one actual election. Figure~\ref{fig:failover} shows that the coordinator committed the first round after a replacement completed the job with the four previously accepted updates. Each subsequent round accepted three updates.
+
+\FloatBarrier
+\section{Discussion}
 \input{results/analysis.tex}
 
-La Tabla~\ref{tab:efficiency} presenta la métrica para cada regla de cálculo y política. El dashboard la muestra por ronda y como razón acumulada, junto con las curvas de calidad y tráfico. Para generalizar estos resultados se requieren mediciones de latencia en equipos separados y pruebas repetidas de desconexión.
+Predictive quality in this synchronous setting depends on which updates are accepted and how they are combined. A scheduler can shift work and change traffic without materially changing the aggregate in a complete round. Extra traffic in the delegated branch includes requests, individual deltas sent to the elected client, and its response. Table~\ref{tab:changes} shows that the timing advantage of adaptive selection did not persist across datasets and baselines. Two assignments per replication only characterize early role allocation.
 
-El agregado síncrono depende de los deltas y de la regla de combinación. Así, la política puede cambiar qué cliente realiza el trabajo y cuánto tarda el intercambio, aun cuando la calidad predictiva apenas cambie. La arquitectura implementada agrega al tráfico de CenFL el envío de actualizaciones al elegido, las sondas de recursos y el retorno del agregado. La Figura~\ref{fig:communication} y la Tabla~\ref{tab:fairness} presentan el costo de esa decisión y la distribución de turnos. Los resultados de loopback no permiten estimar la diferencia en una LAN con CPU, RAM y RTT heterogéneos. Asimismo el índice de Jain de dos rondas no estima equidad sostenida en una sesión larga.
+The small pool and short training horizon characterize startup behavior. A smaller Dirichlet parameter changes label imbalance and can also change shard sizes, which affects the sample-weighted methods. Loopback does not reproduce differences in LAN latency, CPU load, or memory across machines. Repeating the design with complete datasets, separate machines, longer runs, and repeated disconnects would help assess whether the adaptive score brings an operational benefit.
 
-La Tabla~\ref{tab:changes} permite comparar el efecto de la heterogeneidad y de la política entre datasets. Las diferencias de tiempo se interpretan junto con las desviaciones de la Figura~\ref{fig:communication}. La Tabla~\ref{tab:score} muestra una elección concreta y permite reconstruirla a partir de la telemetría original. En una demostración separada con UCI HAR, mediana geométrica y round-robin, se provocó la salida de $c_1$ al recibir su primer encargo. $c_2$ terminó la ronda 1, y $c_3$ y $c_4$ agregaron en las dos siguientes. La prueba de fallo no se mezcla con la matriz controlada.
+\section{Conclusions}
+The implementation supports matched comparisons of pooled training, centralized federation, and client-side aggregation with a coordinator relay. Valid updates per MiB makes the communication cost of delegation visible alongside accuracy, macro F1, and time. Under the pilot conditions, delegation used more application traffic for the same accepted updates. The disconnect demonstration showed that a replacement could complete the same round.
 
-El reducido número de muestras y de pases caracteriza el arranque. Las particiones con $\alpha$ bajo pueden cambiar simultáneamente el balance de clases y el número de ejemplos por cliente. En ese caso la mediana ponderada y la de coordenadas cambian también el peso efectivo de cada fuente. El diseño emparejado permite repetir la evaluación con el pool y el test oficiales completos. Para medir el efecto del selector en condiciones operativas quedan por ejecutar pruebas en equipos separados, con carga variable, más rondas y desconexiones repetidas.
+\dataavailability{The code and reproduction commands are available at \url{https://github.com/JaherHT/Federated_IID_vs_nonIID}. The LaTeX project includes the experimental plan, per-run and per-condition results, and the recorded failover trace under \texttt{results/}. Public dataset sources and reported seeds support partition reconstruction.}
 
-\section{Conclusiones}
-La implementación permite comparar una referencia supervisada y dos variantes federadas, registrar cada elección y reproducir las condiciones de datos y entrenamiento. El piloto caracteriza diferencias de comunicación y reparto del cálculo asociadas a la delegación con coordinador. La comparación con el pool completo y en máquinas separadas es el siguiente paso para determinar si el score adaptativo aporta una ventaja operativa.
-
-\dataavailability{Código y comandos en \url{https://github.com/JaherHT/Federated_IID_vs_nonIID}. Los resultados numéricos y el plan del piloto acompañan el proyecto LaTeX en \texttt{results/}. Las particiones se generan desde fuentes públicas con las semillas indicadas.}
-
-\reftitle{Referencias}
+\reftitle{References}
 \begin{thebibliography}{999}
 \bibitem{mcmahan2017} McMahan, B.; Moore, E.; Ramage, D.; Hampson, S.; Arcas, B.A.Y. Communication-Efficient Learning of Deep Networks from Decentralized Data. \textit{Proc. AISTATS}, PMLR \textbf{2017}, \textit{54}, 1273--1282. \url{https://proceedings.mlr.press/v54/mcmahan17a.html}.
 \bibitem{hsu2019} Hsu, T.-M.H.; Qi, H.; Brown, M. Measuring the Effects of Non-Identical Data Distribution for Federated Visual Classification. \textit{arXiv} \textbf{2019}, arXiv:1909.06335. \url{https://arxiv.org/abs/1909.06335}.

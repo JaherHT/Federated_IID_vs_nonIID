@@ -57,7 +57,7 @@ Cada corrida federada usa cuatro clientes y un coordinador reales por TCP de loo
 | Score y métrica propia | Score de elección trazable y **AV/MiB** calculado por ronda. Las 720 corridas federadas tienen la métrica recalculada desde las trazas registradas. |
 | Resultados | Accuracy, F1 macro, pérdida, tiempos, bytes, equidad y AV/MiB. CSV por réplica y medias con desviación estándar por condición. |
 | Defensa | Monitor animado en vivo y prueba que desconecta al primer agregador sin interrumpir la ronda. |
-| Artículo | PDF con plantilla Engineering Proceedings, proyecto LaTeX, figuras y referencias. |
+| Artículo | PDF en inglés con plantilla Engineering Proceedings, diagramas de arquitecturas y protocolo, gráficas medidas y proyecto LaTeX. |
 
 Para defender la métrica, abre **Entrenamiento → Aportes válidos por MiB**. Describe el numerador, que cuenta aportes aceptados, y el denominador, que suma tráfico de aplicación medido después de la evaluación inicial. El valor acumulado divide los totales. En el piloto, el AV/MiB de la delegación fue 0,67 veces el de CenFL en promedio por bloque emparejado. [Tabla por condición](paper/results/conditions.csv)
 

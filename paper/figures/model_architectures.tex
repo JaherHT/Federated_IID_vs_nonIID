@@ -1,0 +1,21 @@
+\begin{tikzpicture}[
+  >=Stealth,stage/.style={draw=blue!45!black,fill=blue!5,rounded corners=2pt,
+    text width=22mm,minimum height=10mm,inner sep=2pt,align=center,font=\scriptsize}
+]
+  \node[anchor=west,font=\bfseries\small] at (0,0) {(a) CNN for the three image datasets};
+  \node[stage] (img) at (1.2,-.75) {Grayscale image\\$1\times28\times28$};
+  \node[stage] (conv1) at (3.9,-.75) {Conv--ReLU--Pool\\$16\times14\times14$};
+  \node[stage] (conv2) at (6.6,-.75) {Conv--ReLU--Pool\\$32\times7\times7$};
+  \node[stage,fill=teal!8] (imgout) at (9.3,-.75) {Flatten, linear\\1568 to 10 logits};
+  \draw[->] (img) -- (conv1);
+  \draw[->] (conv1) -- (conv2);
+  \draw[->] (conv2) -- (imgout);
+  \node[anchor=west,font=\bfseries\small] at (0,-1.72) {(b) MLP for UCI HAR};
+  \node[stage] (har) at (1.2,-2.47) {Sensor features\\561 inputs};
+  \node[stage] (hidden1) at (3.9,-2.47) {Linear, ReLU\\128 units};
+  \node[stage] (hidden2) at (6.6,-2.47) {Linear, ReLU\\64 units};
+  \node[stage,fill=teal!8] (harout) at (9.3,-2.47) {Linear output\\6 logits};
+  \draw[->] (har) -- (hidden1);
+  \draw[->] (hidden1) -- (hidden2);
+  \draw[->] (hidden2) -- (harout);
+\end{tikzpicture}

@@ -1,0 +1,16 @@
+\begin{tikzpicture}[
+  >=Stealth, state/.style={draw=teal!60!black,fill=teal!8,rounded corners=2pt,
+    text width=22mm,minimum height=11mm,align=center,font=\scriptsize,inner sep=2pt},
+  loss/.style={state,draw=orange!75!black,fill=orange!10}
+]
+  \node[loss] (failed) at (1.2,0) {Round 1, attempt 1\\$c_1$ disconnects};
+  \node[state] (retry) at (3.95,0) {Round 1, attempt 2\\$c_2$ accepts the job};
+  \node[state] (next) at (6.7,0) {Round 2\\$c_3$ aggregates};
+  \node[state] (last) at (9.45,0) {Round 3\\$c_4$ aggregates};
+  \draw[->] (failed) -- (retry);
+  \draw[->] (retry) -- (next);
+  \draw[->] (next) -- (last);
+  \node[font=\scriptsize,align=center] at (3.95,-.77) {4 accepted updates reused\\Round 1 committed};
+  \node[font=\scriptsize] at (6.7,-.77) {3 accepted updates};
+  \node[font=\scriptsize] at (9.45,-.77) {3 accepted updates};
+\end{tikzpicture}

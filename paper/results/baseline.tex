@@ -1,25 +1,25 @@
 \begin{tabular}{llrrrr}\toprule
-Dataset & Paradigma/política & Exactitud (\%) & F1 macro & MiB & ms/ronda \\
+Dataset & Paradigm/policy & Accuracy (\%) & Macro F1 & MiB & ms/round \\
 \midrule
-Fashion-MNIST & Tradicional & 54.1 $\pm$ 2.2 & 0.452 $\pm$ 0.019 & 0.00 $\pm$ 0.00 & 200 $\pm$ 6 \\
+Fashion-MNIST & Pooled training & 54.1 $\pm$ 2.2 & 0.452 $\pm$ 0.019 & 0.00 $\pm$ 0.00 & 200 $\pm$ 6 \\
 Fashion-MNIST & CenFL & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 1.39 $\pm$ 0.01 & 275 $\pm$ 26 \\
 Fashion-MNIST & Round-robin & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 2.15 $\pm$ 0.03 & 312 $\pm$ 6 \\
-Fashion-MNIST & Lotería & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 2.15 $\pm$ 0.02 & 298 $\pm$ 20 \\
-Fashion-MNIST & Adaptativa & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 2.15 $\pm$ 0.03 & 320 $\pm$ 10 \\
-KMNIST & Tradicional & 37.4 $\pm$ 3.8 & 0.299 $\pm$ 0.062 & 0.00 $\pm$ 0.00 & 190 $\pm$ 11 \\
+Fashion-MNIST & Lottery & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 2.15 $\pm$ 0.02 & 298 $\pm$ 20 \\
+Fashion-MNIST & Adaptive & 24.8 $\pm$ 6.8 & 0.168 $\pm$ 0.060 & 2.15 $\pm$ 0.03 & 320 $\pm$ 10 \\
+KMNIST & Pooled training & 37.4 $\pm$ 3.8 & 0.299 $\pm$ 0.062 & 0.00 $\pm$ 0.00 & 190 $\pm$ 11 \\
 KMNIST & CenFL & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 1.32 $\pm$ 0.06 & 265 $\pm$ 13 \\
 KMNIST & Round-robin & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 2.01 $\pm$ 0.13 & 352 $\pm$ 33 \\
-KMNIST & Lotería & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 2.00 $\pm$ 0.13 & 325 $\pm$ 18 \\
-KMNIST & Adaptativa & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 2.00 $\pm$ 0.13 & 335 $\pm$ 13 \\
-UCI HAR & Tradicional & 66.3 $\pm$ 3.8 & 0.636 $\pm$ 0.057 & 0.00 $\pm$ 0.00 & 12 $\pm$ 1 \\
+KMNIST & Lottery & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 2.00 $\pm$ 0.13 & 325 $\pm$ 18 \\
+KMNIST & Adaptive & 14.9 $\pm$ 2.7 & 0.081 $\pm$ 0.051 & 2.00 $\pm$ 0.13 & 335 $\pm$ 13 \\
+UCI HAR & Pooled training & 66.3 $\pm$ 3.8 & 0.636 $\pm$ 0.057 & 0.00 $\pm$ 0.00 & 12 $\pm$ 1 \\
 UCI HAR & CenFL & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 5.28 $\pm$ 0.26 & 180 $\pm$ 9 \\
 UCI HAR & Round-robin & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 8.05 $\pm$ 0.54 & 327 $\pm$ 30 \\
-UCI HAR & Lotería & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 8.05 $\pm$ 0.53 & 285 $\pm$ 5 \\
-UCI HAR & Adaptativa & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 8.05 $\pm$ 0.53 & 358 $\pm$ 131 \\
-MNIST & Tradicional & 54.4 $\pm$ 2.8 & 0.473 $\pm$ 0.036 & 0.00 $\pm$ 0.00 & 179 $\pm$ 15 \\
+UCI HAR & Lottery & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 8.05 $\pm$ 0.53 & 285 $\pm$ 5 \\
+UCI HAR & Adaptive & 46.7 $\pm$ 0.8 & 0.391 $\pm$ 0.017 & 8.05 $\pm$ 0.53 & 358 $\pm$ 131 \\
+MNIST & Pooled training & 54.4 $\pm$ 2.8 & 0.473 $\pm$ 0.036 & 0.00 $\pm$ 0.00 & 179 $\pm$ 15 \\
 MNIST & CenFL & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 1.40 $\pm$ 0.10 & 262 $\pm$ 26 \\
 MNIST & Round-robin & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 2.16 $\pm$ 0.19 & 337 $\pm$ 20 \\
-MNIST & Lotería & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 2.16 $\pm$ 0.19 & 327 $\pm$ 10 \\
-MNIST & Adaptativa & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 2.16 $\pm$ 0.19 & 328 $\pm$ 10 \\
+MNIST & Lottery & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 2.16 $\pm$ 0.19 & 327 $\pm$ 10 \\
+MNIST & Adaptive & 14.1 $\pm$ 5.0 & 0.053 $\pm$ 0.027 & 2.16 $\pm$ 0.19 & 328 $\pm$ 10 \\
 \bottomrule
 \end{tabular}

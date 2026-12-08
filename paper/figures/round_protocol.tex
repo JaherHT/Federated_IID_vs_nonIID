@@ -1,0 +1,22 @@
+\begin{tikzpicture}[
+  >=Stealth,font=\small,role/.style={draw=black!25,fill=blue!5,rounded corners=2pt,
+    minimum height=7mm,text width=25mm,align=center},
+  event/.style={fill=white,font=\scriptsize,inner sep=2pt,align=center},
+  packet/.style={->,thick,draw=blue!60!black},
+  job/.style={->,thick,draw=teal!75!black}
+]
+  \node[role] (server) at (0,0) {Coordinator};
+  \node[role] (participants) at (4,0) {Training clients};
+  \node[role,fill=teal!10] (chosen) at (8,0) {Elected client};
+  \foreach \x in {0,4,8}{\draw[densely dashed,black!35] (\x,-.38) -- (\x,-5.82);}
+  \draw[packet] (0,-.75) -- node[event,above]{1. Broadcast current weights} (4,-.75);
+  \node[event,draw=black!25] at (4,-1.22) {Local training};
+  \draw[packet] (4,-1.75) -- node[event,above]{2. Submit local deltas} (0,-1.75);
+  \draw[packet,<->] (0,-2.38) -- node[event,above]{3. Probe eligible clients} (4,-2.38);
+  \node[event,draw=black!25] at (0,-2.87) {Validate and select};
+  \draw[job] (0,-3.44) -- node[event,above]{4. Send accepted deltas and aggregation rule} (8,-3.44);
+  \node[event,draw=teal!55!black] at (8,-3.91) {Compute aggregate};
+  \draw[job] (8,-4.47) -- node[event,above]{5. Return aggregate} (0,-4.47);
+  \node[event,draw=black!25] at (0,-5.06) {Validate, commit\\and evaluate};
+  \draw[job,dashed] (0,-5.68) -- node[event,above]{On failure, select another client and reuse accepted deltas} (8,-5.68);
+\end{tikzpicture}

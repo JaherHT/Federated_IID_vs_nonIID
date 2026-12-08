@@ -1,7 +1,7 @@
-Al pasar de $\alpha=10$ a $\alpha=0.1$, el F1 macro de CenFL con FedAvg disminuyó en 4 de 4 datasets. El mayor cambio absoluto ocurrió en Fashion-MNIST (-18.54 pp).
+When $\alpha$ decreased from 10 to 0.1, CenFL with FedAvg had lower macro F1 in 4 of 4 datasets. The largest absolute change occurred on Fashion-MNIST (-18.54 percentage points).
 
-La adaptativa tuvo menor tiempo medio de ronda que round-robin en 2 de 4 datasets y que la lotería en 0 de 4. Estos contrastes son descriptivos.
+Adaptive selection had a lower mean round time than round-robin on 2 of 4 datasets and than lottery on 0 of 4. These comparisons are descriptive.
 
-En las corridas federadas, la mediana del tiempo medio de ronda fue 0.33 s y el máximo fue 29.28 s. Conservamos todas las corridas y sus desviaciones. La dispersión limita las comparaciones de tiempo en el host compartido.
+Across federated runs, median per-run mean round time was 0.33 s and the maximum was 29.28 s. All runs contribute to the reported statistics. Timing variability limits comparisons on the shared host.
 
-En los 180 bloques comparables, la media del cociente de aportes válidos por MiB de la delegación frente a CenFL fue 0.67. La retransmisión de los deltas redujo el rendimiento de la comunicación con el mismo número de aportes.
+Across 180 matched blocks, delegated execution achieved 0.67 times the valid updates per MiB of CenFL on average. Relaying individual updates increased traffic for the same number of accepted updates.

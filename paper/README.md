@@ -1,13 +1,13 @@
-# Artículo del examen
+# Final Project Paper
 
-`articulo.pdf` es la versión compilada. El proyecto utiliza la clase y los recursos oficiales de MDPI con la opción `engproc`. [Plantilla oficial](https://www.mdpi.com/authors/latex)
+`articulo.pdf` is the compiled English manuscript. It uses the official MDPI class and assets with the `engproc` option. [Official template](https://www.mdpi.com/authors/latex)
 
-Para regenerar el PDF, abre una terminal en esta carpeta y ejecuta dos veces:
+To compile the manuscript, open a terminal in this directory and run the following command twice.
 
 ```powershell
 pdflatex -interaction=nonstopmode -halt-on-error articulo.tex
 ```
 
-Conserva `Definitions/` y `results/` junto a `articulo.tex`. En Overleaf, selecciona `articulo.tex` como documento principal y pdfLaTeX como compilador.
+Keep `Definitions/`, `figures/`, and `results/` alongside `articulo.tex`. On Overleaf, set `articulo.tex` as the main document and select pdfLaTeX. `figures/` contains the editable topology, model, protocol, and failover diagrams. The plots in `results/` are generated from the recorded runs.
 
-`results/replications.csv` contiene las 732 ejecuciones. `results/conditions.csv` agrupa las tres semillas por condición y presenta medias y desviaciones estándar muestrales. Las columnas `valid_updates_total` y `training_bytes` permiten reproducir AV/MiB en cada réplica federada. El cálculo y el procedimiento para repetir las corridas están descritos en la guía del repositorio. [Guía de reproducción y defensa](../EXAMEN_FINAL.md)
+`results/replications.csv` contains the 732 runs. `results/conditions.csv` groups three seeds per condition and reports means and sample standard deviations. The columns `valid_updates_total` and `training_bytes` reproduce the valid updates per MiB metric for each federated run. [Reproduction and demonstration guide](../EXAMEN_FINAL.md)

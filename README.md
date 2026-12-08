@@ -1,7 +1,7 @@
 # Federated Learning: IID vs non-IID (Fashion-MNIST)
 
 **Entrega del examen final:** [reproducción y defensa](EXAMEN_FINAL.md) ·
-[artículo en PDF](paper/articulo.pdf) · [proyecto LaTeX](paper/) ·
+[artículo en inglés (PDF)](paper/articulo.pdf) · [proyecto LaTeX y diagramas editables](paper/) ·
 [datos y estadísticas del piloto](paper/results/).
 
 **Telemetría en vivo.** La Vista general anima el modelo, los aportes y el encargo de agregación. Entrenamiento muestra accuracy, F1 macro, pérdida, tráfico y tiempos por evaluación. Agregación muestra los intentos, el cliente elegido y las barras de score adaptativo. La métrica propia **AV/MiB** mide los aportes válidos por MiB de tráfico. [Guía del dashboard](dashboard/README.md)
