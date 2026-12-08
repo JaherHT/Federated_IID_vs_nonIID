@@ -2,6 +2,8 @@
 import math
 import random
 
+SCORE_WEIGHTS = {"cpu_free": .30, "ram_free": .20, "network": .25, "reliability": .15, "fairness": .10}
+
 
 class AggregatorSelector:
     def __init__(self, client_ids, seed=42):
@@ -29,23 +31,27 @@ class AggregatorSelector:
         if not active:
             raise RuntimeError("No registered active clients")
         scored = {}
+        components = {}
         if policy == "adaptive":
             eligible = []
             for client in active:
                 try:
-                    scored[client["id"]] = self.score(client)
+                    terms = self.score_terms(client)
+                    components[client["id"]] = terms
+                    scored[client["id"]] = sum(terms.values())
                     eligible.append(client)
                 except (ValueError, KeyError, TypeError):
                     continue
             active = eligible
             if not active:
                 raise RuntimeError("Adaptive selection needs fresh CPU, RAM, latency and reliability measurements")
-            selected = self.adaptive(active)
+            selected = max(scored, key=scored.get)
         elif policy == "round_robin":
             selected = self.round_robin(active)
         else:
             selected = self.lottery(active)
         self.last_decision = {"policy": policy, "selected": selected, "scores": scored,
+                              "score_terms": components,
                               "candidates": [{**c, "selections_before": self.selection_count[c["id"]]} for c in active],
                               "reason": {"adaptive": "highest_resource_score", "round_robin": "next_active_registered_client",
                                          "lottery": "uniform_seeded_draw"}[policy]}
@@ -64,7 +70,7 @@ class AggregatorSelector:
     def lottery(self, clients):
         return self.random.choice(clients)["id"]
 
-    def score(self, client):
+    def score_terms(self, client):
         values = {}
         for key in ("cpu", "ram", "latency_ms", "reliability"):
             raw = client[key]
@@ -75,9 +81,13 @@ class AggregatorSelector:
             raise ValueError("CPU/RAM must be percentages")
         if values["latency_ms"] < 0 or not 0 <= values["reliability"] <= 1:
             raise ValueError("Invalid latency or reliability")
-        fairness = 1/(1+self.selection_count[client["id"]])
-        return (.30*(1-values["cpu"]/100) + .20*(1-values["ram"]/100)
-                + .25/(1+values["latency_ms"]/100) + .15*values["reliability"] + .10*fairness)
+        factors = {"cpu_free": 1-values["cpu"]/100, "ram_free": 1-values["ram"]/100,
+                   "network": 1/(1+values["latency_ms"]/100), "reliability": values["reliability"],
+                   "fairness": 1/(1+self.selection_count[client["id"]])}
+        return {name: weight*factors[name] for name, weight in SCORE_WEIGHTS.items()}
+
+    def score(self, client):
+        return sum(self.score_terms(client).values())
 
     def adaptive(self, clients):
         return max(clients, key=self.score)["id"]

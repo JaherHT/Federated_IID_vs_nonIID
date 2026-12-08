@@ -1,0 +1,27 @@
+{
+  "profile": "full",
+  "rounds": 2,
+  "train_limit": 256,
+  "test_limit": 512,
+  "datasets": [
+    "fashion_mnist",
+    "kmnist",
+    "uci_har",
+    "mnist"
+  ],
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "threads": 1,
+  "training": {
+    "local_epochs": 1,
+    "batch_size": 64,
+    "lr": 0.001,
+    "optimizer": "adam"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "torch": "2.11.0+cpu",
+  "numpy": "2.5.4"
+}

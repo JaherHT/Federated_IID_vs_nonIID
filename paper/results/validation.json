@@ -1,0 +1,95 @@
+{
+  "data_audit": [
+    {
+      "dataset": "fashion_mnist",
+      "status": "PASS",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "partition_scenarios": 5,
+      "verified_hashes": 23
+    },
+    {
+      "dataset": "kmnist",
+      "status": "PASS",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "partition_scenarios": 5,
+      "verified_hashes": 23
+    },
+    {
+      "dataset": "uci_har",
+      "status": "PASS",
+      "train": 7112,
+      "public": 240,
+      "test": 2947,
+      "partition_scenarios": 5,
+      "verified_hashes": 23
+    },
+    {
+      "dataset": "mnist",
+      "status": "PASS",
+      "train": 58000,
+      "public": 2000,
+      "test": 10000,
+      "partition_scenarios": 5,
+      "verified_hashes": 23
+    }
+  ],
+  "failover_demo": {
+    "dataset": "uci_har",
+    "rounds_completed": 3,
+    "history": [
+      {
+        "round": 1,
+        "attempt": 1,
+        "selected": "c1",
+        "status": "failed",
+        "method": "geometric_median",
+        "policy": "round_robin",
+        "contributors": null
+      },
+      {
+        "round": 1,
+        "attempt": 2,
+        "selected": "c2",
+        "status": "completed",
+        "method": "geometric_median",
+        "policy": "round_robin",
+        "contributors": [
+          "c1",
+          "c3",
+          "c2",
+          "c4"
+        ]
+      },
+      {
+        "round": 2,
+        "attempt": 1,
+        "selected": "c3",
+        "status": "completed",
+        "method": "geometric_median",
+        "policy": "round_robin",
+        "contributors": [
+          "c3",
+          "c4",
+          "c2"
+        ]
+      },
+      {
+        "round": 3,
+        "attempt": 1,
+        "selected": "c4",
+        "status": "completed",
+        "method": "geometric_median",
+        "policy": "round_robin",
+        "contributors": [
+          "c3",
+          "c4",
+          "c2"
+        ]
+      }
+    ]
+  }
+}

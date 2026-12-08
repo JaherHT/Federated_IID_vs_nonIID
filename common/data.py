@@ -106,10 +106,10 @@ def load_inputs(path: str) -> torch.Tensor:
     return normalize_features(X, load_meta(path))
 
 
-def make_loader(path: str, batch_size: int = DEFAULT_BATCH_SIZE, shuffle: bool = True):
+def make_loader(path: str, batch_size: int = DEFAULT_BATCH_SIZE, shuffle: bool = True, generator=None):
     from torch.utils.data import DataLoader
 
-    return DataLoader(Shard(path), batch_size=batch_size, shuffle=shuffle, num_workers=0)
+    return DataLoader(Shard(path), batch_size=batch_size, shuffle=shuffle, num_workers=0, generator=generator)
 
 
 @torch.no_grad()

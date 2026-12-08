@@ -53,7 +53,7 @@ def _f(value):
 
 
 class Client:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, *, configure_logging=True):
         self.cfg = cfg
         self.host = str(cfg["server_host"])
         self.port = int(cfg["server_port"])
@@ -88,20 +88,22 @@ class Client:
             raise ValueError("The public set and private shard must be from the same dataset")
         if "seed" in cfg:
             torch.manual_seed(int(cfg["seed"]))
+        self.loader_generator = torch.Generator().manual_seed(int(cfg["seed"])) if "seed" in cfg else None
         self.model = build_model(self.arch, self.num_classes, self.data_meta["input_shape"])
         self.monitor = local_client_monitor(self.client_id, phase="ready", server_host=self.host,
                                            server_port=self.port, partition=self.partition, dataset=self.dataset,
                                            architecture=self.arch, n_train=self.n_train, class_counts=self.class_counts)
 
-        logger_root = logging.getLogger()
-        logger_root.setLevel(logging.INFO)
-        handlers = [logging.StreamHandler(sys.stdout)]
-        if log_file:
-            handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
-        fmt = logging.Formatter(f"%(asctime)s | %(levelname)-7s | [{self.client_id}] %(message)s")
-        for handler in handlers:
-            handler.setFormatter(fmt)
-        logger_root.handlers[:] = handlers
+        if configure_logging:
+            logger_root = logging.getLogger()
+            logger_root.setLevel(logging.INFO)
+            handlers = [logging.StreamHandler(sys.stdout)]
+            if log_file:
+                handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
+            fmt = logging.Formatter(f"%(asctime)s | %(levelname)-7s | [{self.client_id}] %(message)s")
+            for handler in handlers:
+                handler.setFormatter(fmt)
+            logger_root.handlers[:] = handlers
 
         log.info("config: server=%s:%d arch=%s | shard=%s (%d samples) | public=%s (%d samples) | %d params",
                  self.host, self.port, self.arch, self.shard_file, self.n_train,
@@ -129,7 +131,8 @@ class Client:
 
     def train_local(self, plan: dict) -> float:
         self.model.train()
-        loader = data_mod.make_loader(self.shard_path, batch_size=int(plan["batch_size"]), shuffle=True)
+        loader = data_mod.make_loader(self.shard_path, batch_size=int(plan["batch_size"]), shuffle=True,
+                                      generator=self.loader_generator)
         criterion = torch.nn.CrossEntropyLoss()
         optimizer = self._optimizer(plan)
         last = 0.0

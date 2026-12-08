@@ -12,6 +12,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from common.aggregation import METHODS
 
 import numpy as np
 
@@ -22,6 +23,7 @@ DATASETS = ("fashion_mnist", "kmnist", "uci_har", "mnist")
 
 
 def execute(dataset, strategy, args, suite):
+    disconnect = args.disconnect_aggregator
     source = ROOT / "data/processed" / dataset
     run = suite / f"{dataset}_{strategy}"
     inputs = run / "inputs"
@@ -79,22 +81,25 @@ def execute(dataset, strategy, args, suite):
                    "shard_file": str(inputs / f"{cid}.npz"), "public_file": str(inputs / "public.npz"),
                    "partition": "iid" if args.partition == "iid" else "non-iid", "encryption": encryption,
                    "out_dir": str(run / "client_out" / cid)}
-            spawn(["-m", "client.client", "--config", write(f"client_{cid}", cfg)], cid)
+            module = "tools.disconnect_demo_client" if disconnect and cid == "c1" else "client.client"
+            spawn(["-m", module, "--config", write(f"client_{cid}", cfg)], cid)
         deadline = time.monotonic()+180
         while server.poll() is None:
             if time.monotonic() > deadline:
                 raise TimeoutError(f"Timeout: {run}")
-            if any(p.poll() not in (None, 0) for p in processes[1:]):
+            if any(p.poll() not in (None, 0, 3) if disconnect and i == 1 else p.poll() not in (None, 0)
+                   for i, p in enumerate(processes[1:], 1)):
                 raise RuntimeError(f"Client failed: {run}")
             time.sleep(.2)
         if server.returncode != 0:
             raise RuntimeError(f"Server failed: {run / 'server_console.log'}")
-        for process in processes[1:]:
-            if process.wait(timeout=30) != 0:
+        for i, process in enumerate(processes[1:], 1):
+            if process.wait(timeout=30) != (3 if disconnect and i == 1 else 0):
                 raise RuntimeError(f"Client failed: {run}")
         with (run / "server/metrics.csv").open() as handle:
             metrics = list(csv.DictReader(handle))
-        if len(metrics) != args.rounds+1 or any(int(m["updates_ok"]) != 4 for m in metrics[1:]):
+        expected_updates = [4]+[3 if disconnect else 4]*(args.rounds-1)
+        if len(metrics) != args.rounds+1 or [int(m["updates_ok"]) for m in metrics[1:]] != expected_updates:
             raise AssertionError(f"Missing rounds or updates: {run}")
         if not all(np.isfinite(float(m["test_loss"])) and 0 <= float(m["test_acc"]) <= 1 for m in metrics):
             raise AssertionError("Non-finite metrics")
@@ -105,8 +110,15 @@ def execute(dataset, strategy, args, suite):
             completed = [e for e in summary["aggregation_history"] if e["status"] == "completed"]
             if len(completed) != args.rounds or any(m["aggregator"] == "server" or not m["aggregator"] for m in metrics[1:]):
                 raise AssertionError("Delegated aggregation did not execute on a client each round")
-            if args.policy == "round_robin" and [e["selected"] for e in completed] != [f"c{1+i%4}" for i in range(args.rounds)]:
-                raise AssertionError("Round-Robin did not rotate through the four clients")
+            if disconnect:
+                first = summary["aggregation_history"][0]
+                if (first["round"], first["selected"], first["status"]) != (1, "c1", "failed") or completed[0]["selected"] != "c2":
+                    raise AssertionError("Expected c1 to disconnect and c2 to complete round one")
+                print("RECUPERACIÓN: c1 desconectado, c2 completó la ronda 1", flush=True)
+            if args.policy == "round_robin":
+                cycle = ["c2", "c3", "c4"] if disconnect else ["c1", "c2", "c3", "c4"]
+                if [e["selected"] for e in completed] != [cycle[i%len(cycle)] for i in range(args.rounds)]:
+                    raise AssertionError("Round-Robin did not rotate through the active clients")
         else:
             summary=json.loads((run / "server/summary.json").read_text())
             if summary.get("aggregation_history") or any(m["aggregator"]!="server" for m in metrics[1:]):
@@ -142,11 +154,14 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=5097)
     parser.add_argument("--architecture", choices=["centralized", "delegated"], default="centralized")
     parser.add_argument("--policy", choices=["round_robin", "lottery", "adaptive"], default="adaptive")
-    parser.add_argument("--method", choices=["fedavg", "median", "trimmed_mean"], default="fedavg")
+    parser.add_argument("--method", choices=METHODS, default="fedavg")
     parser.add_argument("--round-delay", type=float, default=0, help="Optional visible pause between rounds; included in wall time")
+    parser.add_argument("--disconnect-aggregator", action="store_true", help="Demo: c1 exits when first elected")
     args = parser.parse_args(argv)
     if min(args.rounds, args.samples_per_client, args.test_limit) <= 0 or args.alpha <= 0:
         parser.error("Los límites, alpha y rondas deben ser positivos")
+    if args.disconnect_aggregator and (args.architecture != "delegated" or args.policy != "round_robin"):
+        parser.error("La desconexión de prueba requiere modo delegado y Round-Robin")
     os.chdir(ROOT)
     suite = ROOT / "runs" / f"benchmark_smoke_{args.architecture}_{args.policy}_{args.method}_{datetime.now():%Y%m%d_%H%M%S_%f}"
     suite.mkdir(parents=True)

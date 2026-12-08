@@ -1,0 +1,177 @@
+\documentclass[engproc,proceedingpaper,submit,moreauthors]{Definitions/mdpi}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\headheight}{15pt}
+\renewcommand{\contentleftcolumn}{\leftcolFont Trabajo de curso\\Aprendizaje de Máquinas\\Diciembre de 2026}
+\AtBeginDocument{%
+  \fancyhead[L]{\footnotesize Examen final de Aprendizaje de Máquinas}%
+  \fancyfoot[R]{}%
+  \fancypagestyle{plain}{\fancyhf{}\renewcommand{\footrulewidth}{0.4pt}%
+    \fancyfoot[L]{\footnotesize Trabajo de curso} \fancyfoot[R]{\footnotesize\thepage}}%
+}
+\input{results/values.tex}
+\Title{Selección de agregadores por recursos en aprendizaje federado semidescentralizado con datos no IID}
+\Author{Darío Pomasqui, Jaher, Rolando y Mayte}
+\AuthorNames{Darío Pomasqui, Jaher, Rolando y Mayte}
+\address{Asignatura de Aprendizaje de Máquinas, 8.º semestre. Docente: Juan Astudillo.}
+\abstract{Comparamos entrenamiento tradicional, aprendizaje federado centralizado y agregación federada delegada a un cliente. Proponemos una puntuación que combina CPU, memoria, tiempo de respuesta, fiabilidad reciente y reparto del rol. FedAvg, mediana por coordenada y mediana geométrica se evalúan con cuatro datasets y particiones IID y Dirichlet. El estudio piloto ejecutó \RunCount\ corridas sobre un presupuesto común de \TrainSize\ muestras privadas y \StudyRounds\ pases por ejemplo, con las semillas 42, 43 y 44. Medimos exactitud, F1 macro, tiempo de ronda, bytes de aplicación y equidad. \input{results/observations.tex} Las medidas locales sirven para caracterizar la implementación y para diseñar un estudio en equipos separados.}
+\keyword{aprendizaje federado; selección del agregador; distribución Dirichlet; mediana geométrica; costo de comunicación}
+\begin{document}
+
+\section{Introducción}
+En entrenamiento tradicional, una máquina reúne los datos y ajusta el modelo con todos los ejemplos. En aprendizaje federado, cada participante entrena con su parte y envía actualizaciones. FedAvg combina esos aportes ponderándolos por número de ejemplos \citep{mcmahan2017}. Un coordinador fijo puede efectuar la combinación, o puede delegarla temporalmente en un cliente. La decisión de dónde agregar afecta el trabajo asignado y las rutas de comunicación. Cuando ambas variantes aceptan exactamente los mismos aportes y usan la misma regla de combinación, producen la misma actualización salvo diferencias numéricas.
+
+Estudiamos tres preguntas. Primero, cómo cambia la calidad predictiva con la heterogeneidad y el método de agregación. Segundo, cuánto cuesta delegar el cálculo en la arquitectura implementada. Tercero, cómo se reparten las rondas completadas entre clientes con round-robin, lotería y un selector adaptativo. El monitor en vivo permite observar el rol asignado, la puntuación y la recuperación ante fallos del agregador.
+
+\section{Trabajos relacionados}
+McMahan et al. \citep{mcmahan2017} introducen el promedio federado de modelos locales. Hsu et al. \citep{hsu2019} controlan el grado de heterogeneidad de etiquetas mediante Dirichlet. Yin et al. \citep{yin2018} analizan agregadores robustos basados en estadísticos por coordenada. Pillutla et al. \citep{pillutla2022} estudian la mediana geométrica de actualizaciones federadas. En este trabajo la mediana por coordenada y la geométrica ofrecen dos reglas de combinación distintas en cuatro clientes. Las propiedades teóricas de esos trabajos corresponden a sus supuestos. Este piloto no inyecta actualizaciones adversarias.
+
+Nishio y Yonetani \citep{nishio2019} emplean recursos del dispositivo para seleccionar participantes de entrenamiento. Nuestra política utiliza mediciones de recursos para asignar el rol de agregador entre clientes que ya aportaron. La equidad de las asignaciones se mide con el índice de Jain \citep{jain1984}.
+
+\section{Metodología}
+\subsection{Paradigmas y flujo del sistema}
+El tradicional entrena en un servidor con el pool completo de la condición. En CenFL, cuatro clientes entrenan sobre particiones disjuntas. El coordinador distribuye los pesos, recibe los deltas, calcula el agregado y evalúa el nuevo modelo. En la variante delegada, el coordinador reenvía los deltas al cliente elegido y recibe su resultado. El cliente ejecuta el cálculo completo. El coordinador valida la forma, los valores y los contribuyentes del resultado, actualiza el modelo y lo evalúa. La Figura~\ref{fig:system} distingue los tres flujos.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,box/.style={draw=blue!45!black,rounded corners=3pt,fill=blue!5,minimum height=9mm,align=center,font=\small},node distance=8mm and 8mm]
+\node[box] (d1) {Pool de datos};
+\node[box,right=of d1] (s1) {Servidor\, entrena};
+\node[box,right=of s1] (e1) {Test común};
+\node[box,below=of d1] (d2) {Cuatro clientes};
+\node[box,below=of s1] (s2) {Servidor\, agrega};
+\node[box,below=of e1] (e2) {Test común};
+\node[box,below=of d2] (d3) {Cuatro clientes};
+\node[box,below=of s2] (s3) {Coordinador};
+\node[box,below=of e2] (e3) {Test común};
+\node[box,below=6mm of s3,fill=green!9] (client) {Cliente elegido\, agrega};
+\draw[->] (d1) -- (s1); \draw[->] (s1) -- (e1);
+\draw[<->] (d2) -- (s2); \draw[->] (s2) -- (e2);
+\draw[<->] (d3) -- (s3); \draw[->] (s3) -- (e3);
+\draw[<->] (s3) -- (client);
+\end{tikzpicture}
+\caption{De arriba hacia abajo: entrenamiento tradicional, CenFL y federación con agregación delegada. Los dos paradigmas federados intercambian pesos y deltas con el coordinador.}
+\label{fig:system}
+\end{figure}
+
+La arquitectura delegada conserva el coordinador como intermediario. El mensaje de agregación lleva los deltas individuales. No hay conexiones P2P directas entre clientes. Si el elegido se desconecta durante el cálculo, la elección se vuelve a realizar entre los candidatos disponibles y se reutilizan los aportes válidos. El coordinador sigue siendo un punto único de fallo. El cifrado de transporte protege las tramas en tránsito, mientras que el cliente elegido puede leer los aportes necesarios para combinar.
+
+\subsection{Datos, particiones y presupuesto}
+Se prepararon cuatro conjuntos con test oficial separado. MNIST \citep{lecun1998}, Fashion-MNIST \citep{xiao2017} y KMNIST \citep{clanuwat2018} contienen imágenes de $28\times28$ pixels y diez clases. UCI HAR \citep{anguita2013} contiene 561 variables y seis actividades. En imágenes, cada pool privado completo contiene 58\,000 ejemplos, el público 2\,000 y el test 10\,000. UCI HAR tiene 7112, 240 y 2947, respectivamente. Se ajusta la normalización solo con el pool privado completo de cada dataset. El conjunto público separado se conserva por compatibilidad con la estrategia de logits, pero los resultados del artículo usan pesos y deltas.
+
+El piloto toma \TrainSize\ ejemplos privados y \TestSize\ de test por dataset con índices fijos entre condiciones (semillas 2026 y 2027, respectivamente). IID divide una permutación en cuatro partes. En Dirichlet, por cada clase se sortean proporciones de los cuatro clientes con el vector simétrico $(\alpha,\alpha,\alpha,\alpha)$, para $\alpha\in\{10,1,0.5,0.1\}$. Se repite el sorteo si algún cliente queda por debajo del mínimo de 8 ejemplos para este presupuesto. Se comprueba que toda muestra privada pertenezca a exactamente un cliente. Se registran conteos por clase, entropía normalizada de etiquetas y divergencia de Jensen--Shannon respecto al pool.
+
+La CNN tiene dos bloques de convolución y max-pooling, con 16 y 32 canales, y una salida lineal. Para UCI HAR se usa una MLP con capas ocultas de 128 y 64 unidades. Cada condición de un mismo dataset y semilla parte de los mismos pesos iniciales. Adam usa tasa $10^{-3}$ y lotes de hasta 64 ejemplos, con reinicio de su estado al comienzo de cada ronda o época. Una época del tradicional y una ronda federada procesan la misma cantidad global de ejemplos, aunque el número de pasos y el orden de minibatches pueden diferir por la división entre clientes. Se fijan \StudyRounds\ épocas tradicionales y \StudyRounds\ rondas de una época local para el piloto. La referencia tradicional se ejecuta una vez por dataset y semilla, sin cruzarla con políticas, métodos o $\alpha$.
+
+\subsection{Agregación}
+Sea $\Delta_k$ la actualización del cliente $k$, $n_k$ el número de ejemplos y $S_t$ el conjunto de aportes aceptados en la ronda $t$. En las tres reglas, el modelo global se actualiza sumando el delta agregado al vector actual.
+\begin{enumerate}
+\item \textbf{FedAvg.} $\Delta=\sum_{k\in S_t} n_k\Delta_k/\sum_{i\in S_t}n_i$. Pondera el objetivo por cantidad de ejemplos.
+\item \textbf{Mediana por coordenada.} $\Delta_j=\operatorname{mediana}_{k\in S_t}(\Delta_{k,j})$. Trata cada coordenada por separado y da el mismo peso a cada cliente.
+\item \textbf{Mediana geométrica ponderada.} Aproxima $\arg\min_z\sum_{k\in S_t} n_k\lVert z-\Delta_k\rVert_2$. Usa el vector completo de parámetros, inicia con FedAvg y aplica hasta 20 pasos de Weiszfeld suavizados con distancia mínima $10^{-6}$. Se detiene si el cambio de la estimación es menor o igual a $10^{-6}$.
+\end{enumerate}
+Con cuatro clientes, la media recortada simétrica al 25\% y la mediana por coordenada promedian los mismos dos valores centrales. La mediana geométrica considera distancias conjuntas y evita que dos reglas del estudio sean idénticas por construcción.
+
+\subsection{Políticas y puntuación propuesta}
+Round-robin recorre las identidades registradas y omite candidatos ausentes. La lotería selecciona uniformemente entre candidatos activos con un generador sembrado. La política adaptativa maximiza la siguiente suma sobre candidatos con mediciones válidas:
+\begin{equation}
+  s_k=0.30(1-u_k/100)+0.20(1-m_k/100)+\frac{0.25}{1+\ell_k/100}
+      +0.15r_k+\frac{0.10}{1+q_k}.
+\end{equation}
+Aquí $u_k$ y $m_k$ son los porcentajes de CPU y RAM ocupadas del host, $\ell_k$ es la ida y vuelta de una sonda de aplicación en milisegundos, $r_k$ es la fracción de aportes válidos entre los últimos 20 resultados disponibles y $q_k$ cuenta elecciones previas, incluidas las fallidas. Se remiden recursos antes de cada intento de elección. Se desempata por identificador. Las ponderaciones son una decisión de diseño fijada antes del estudio. CPU y RAM suman 0.50 por el costo de materializar y combinar los deltas, 0.25 premia respuesta a la sonda y el resto favorece fiabilidad y reparto del rol. La penalización por elecciones repetidas es suave. La escala del RTT da la mitad de su contribución a 100 ms. En loopback, las diferencias de RTT y de memoria libre pueden ser pequeñas.
+
+\subsection{Diseño y mediciones}
+Cada fila de una condición completa resume tres repeticiones (42, 43 y 44) con media y desviación estándar muestral. La matriz contempla cuatro datasets, cinco distribuciones, tres métodos y una ejecución CenFL más tres políticas delegadas por bloque. Son 720 corridas federadas y 12 tradicionales. Los experimentos se ejecutan secuencialmente en un Intel Core i7-1255U con Windows. El coordinador y los cuatro clientes del piloto usan el protocolo TCP real con cifrado en loopback, como tareas de un proceso de evaluación. La demostración admite procesos y máquinas independientes. Se usa una semilla distinta por cliente para el orden de lotes. No se introduce pausa entre rondas en las mediciones.
+
+Exactitud, F1 macro y pérdida de entropía cruzada se calculan en el mismo test separado. F1 macro pondera por igual las clases. El tiempo de ronda incluye distribución, entrenamiento, recolección, agregación y evaluación. Se contabilizan los bytes de aplicación de ida y vuelta, incluido cifrado y framing hasta la última evaluación. No se incluyen cabeceras TCP/IP ni el mensaje final posterior a la evaluación. En tradicional no se contabiliza la reunión inicial de datos. Para las políticas se registra el tiempo de la solicitud de agregado completo, el número de cambios entre elegidos que completaron y $J=(\sum_k a_k)^2/(4\sum_k a_k^2)$, donde $a_k$ cuenta rondas agregadas con éxito.
+
+\section{Resultados del piloto}
+Se completaron \RunCount\ de \PlannedCount\ ejecuciones y \CompleteCount\ condiciones con las tres semillas. Las tablas muestran condiciones completas. En la carpeta \texttt{results} se entregan las mediciones de cada réplica (\texttt{replications.csv}) y el resumen por condición con medias y desviaciones (\texttt{conditions.csv}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Tradicional y federado con FedAvg y Dirichlet $\alpha=0.5$. Media $\pm$ desviación estándar muestral. Los bytes del tradicional corresponden al bucle de entrenamiento local.}
+\label{tab:pilot}
+\setlength{\tabcolsep}{3pt}
+\input{results/baseline.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{F1 macro en el cruce de método y política, $\alpha=0.5$. Cada celda usa las mismas tres semillas.}
+\label{tab:cross}
+\setlength{\tabcolsep}{2.5pt}
+\input{results/crossing.tex}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/distribution.pdf}
+\caption{Entropía normalizada y divergencia de etiquetas respecto del pool. Las barras muestran la desviación entre las tres semillas.}
+\label{fig:distribution}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/heterogeneity.pdf}
+\caption{F1 macro de CenFL por dataset, método y heterogeneidad. Barras de error: desviación estándar de tres semillas.}
+\label{fig:heterogeneity}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/communication.pdf}
+\caption{Tiempo y costo de comunicación de FedAvg con $\alpha=0.5$. Barras de error: desviación estándar de tres semillas.}
+\label{fig:communication}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Equidad, cambios del agregador y duración del encargo delegado en FedAvg con $\alpha=0.5$. En dos rondas, elegir dos clientes diferentes da $J=0.5$ frente a $J=0.25$ al repetir uno.}
+\label{tab:fairness}
+\input{results/fairness.tex}
+\end{table}
+
+\input{results/observations.tex}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Contrastes descriptivos de las medias. F1 compara $\alpha=0.1$ menos $\alpha=10$ en CenFL con FedAvg. El tiempo de ronda compara adaptativa menos cada referencia para FedAvg con $\alpha=0.5$.}
+\label{tab:changes}
+\input{results/changes.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Contribuciones ponderadas al score en la primera ronda de Fashion-MNIST, FedAvg, $\alpha=0.5$, semilla 42. La suma se hizo antes de redondear.}
+\label{tab:score}
+\input{results/score.tex}
+\end{table}
+
+\section{Discusión}
+\input{results/analysis.tex}
+
+El agregado síncrono depende de los deltas y de la regla de combinación. Así, la política puede cambiar qué cliente realiza el trabajo y cuánto tarda el intercambio, aun cuando la calidad predictiva apenas cambie. La arquitectura implementada agrega al tráfico de CenFL el envío de actualizaciones al elegido, las sondas de recursos y el retorno del agregado. La Figura~\ref{fig:communication} y la Tabla~\ref{tab:fairness} presentan el costo de esa decisión y la distribución de turnos. Los resultados de loopback no permiten estimar la diferencia en una LAN con CPU, RAM y RTT heterogéneos. Asimismo el índice de Jain de dos rondas no estima equidad sostenida en una sesión larga.
+
+La Tabla~\ref{tab:changes} permite comparar el efecto de la heterogeneidad y de la política entre datasets. Las diferencias de tiempo se interpretan junto con las desviaciones de la Figura~\ref{fig:communication}. La Tabla~\ref{tab:score} muestra una elección concreta y permite reconstruirla a partir de la telemetría original. En una demostración separada con UCI HAR, mediana geométrica y round-robin, se provocó la salida de $c_1$ al recibir su primer encargo. $c_2$ terminó la ronda 1, y $c_3$ y $c_4$ agregaron en las dos siguientes. La prueba de fallo no se mezcla con la matriz controlada.
+
+El reducido número de muestras y de pases caracteriza el arranque. Las particiones con $\alpha$ bajo pueden cambiar simultáneamente el balance de clases y el número de ejemplos por cliente. En ese caso la mediana ponderada y la de coordenadas cambian también el peso efectivo de cada fuente. El diseño emparejado permite repetir la evaluación con el pool y el test oficiales completos. Para medir el efecto del selector en condiciones operativas quedan por ejecutar pruebas en equipos separados, con carga variable, más rondas y desconexiones repetidas.
+
+\section{Conclusiones}
+La implementación permite comparar una referencia supervisada y dos variantes federadas, registrar cada elección y reproducir las condiciones de datos y entrenamiento. El piloto caracteriza diferencias de comunicación y reparto del cálculo asociadas a la delegación con coordinador. La comparación con el pool completo y en máquinas separadas es el siguiente paso para determinar si el score adaptativo aporta una ventaja operativa.
+
+\dataavailability{Código y comandos en \url{https://github.com/JaherHT/Federated_IID_vs_nonIID}. Los resultados numéricos y el plan del piloto acompañan el proyecto LaTeX en \texttt{results/}. Las particiones se generan desde fuentes públicas con las semillas indicadas.}
+
+\reftitle{Referencias}
+\begin{thebibliography}{999}
+\bibitem{mcmahan2017} McMahan, B.; Moore, E.; Ramage, D.; Hampson, S.; Arcas, B.A.Y. Communication-Efficient Learning of Deep Networks from Decentralized Data. \textit{Proc. AISTATS}, PMLR \textbf{2017}, \textit{54}, 1273--1282. \url{https://proceedings.mlr.press/v54/mcmahan17a.html}.
+\bibitem{hsu2019} Hsu, T.-M.H.; Qi, H.; Brown, M. Measuring the Effects of Non-Identical Data Distribution for Federated Visual Classification. \textit{arXiv} \textbf{2019}, arXiv:1909.06335. \url{https://arxiv.org/abs/1909.06335}.
+\bibitem{yin2018} Yin, D.; Chen, Y.; Kannan, R.; Bartlett, P. Byzantine-Robust Distributed Learning: Towards Optimal Statistical Rates. \textit{Proc. ICML}, PMLR \textbf{2018}, \textit{80}, 5650--5659. \url{https://proceedings.mlr.press/v80/yin18a.html}.
+\bibitem{pillutla2022} Pillutla, K.; Kakade, S.M.; Harchaoui, Z. Robust Aggregation for Federated Learning. \textit{IEEE Trans. Signal Process.} \textbf{2022}, \textit{70}, 1142--1154. \url{https://doi.org/10.1109/TSP.2022.3153135}.
+\bibitem{nishio2019} Nishio, T.; Yonetani, R. Client Selection for Federated Learning with Heterogeneous Resources in Mobile Edge. \textit{Proc. ICC} \textbf{2019}, 1--7. \url{https://doi.org/10.1109/ICC.2019.8761315}.
+\bibitem{jain1984} Jain, R.; Chiu, D.M.; Hawe, W.R. \textit{A Quantitative Measure of Fairness and Discrimination for Resource Allocation in Shared Computer Systems}. DEC Research Report TR-301, 1984. \url{https://arxiv.org/abs/cs/9809099}.
+\bibitem{lecun1998} LeCun, Y.; Bottou, L.; Bengio, Y.; Haffner, P. Gradient-Based Learning Applied to Document Recognition. \textit{Proc. IEEE} \textbf{1998}, \textit{86}, 2278--2324. \url{https://doi.org/10.1109/5.726791}.
+\bibitem{xiao2017} Xiao, H.; Rasul, K.; Vollgraf, R. Fashion-MNIST: A Novel Image Dataset for Benchmarking Machine Learning Algorithms. \textit{arXiv} \textbf{2017}, arXiv:1708.07747. \url{https://arxiv.org/abs/1708.07747}.
+\bibitem{clanuwat2018} Clanuwat, T.; Bober-Irizar, M.; Kitamoto, A.; Lamb, A.; Yamamoto, K.; Ha, D. Deep Learning for Classical Japanese Literature. \textit{arXiv} \textbf{2018}, arXiv:1812.01718. \url{https://arxiv.org/abs/1812.01718}.
+\bibitem{anguita2013} Anguita, D.; Ghio, A.; Oneto, L.; Parra, X.; Reyes-Ortiz, J.L. A Public Domain Dataset for Human Activity Recognition Using Smartphones. \textit{Proc. ESANN} \textbf{2013}, 437--442. \url{https://doi.org/10.24432/C54S4K}.
+\end{thebibliography}
+\end{document}

@@ -20,15 +20,17 @@ function sparkline(rows,key,color){
   return `<svg class="kpi-spark" viewBox="0 0 86 34" aria-hidden="true"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 Object.assign(labels,{distributing:'Distribuyendo modelo',connecting:'Conectando al servidor',retrying:'Reintentando conexión',waiting_round:'Conectado · esperando ronda',ready:'Datos y modelo listos',data_present:'Archivos preparados presentes',metadata_only:'Solo metadatos · faltan muestras',external_data:'Datos externos · sin integrar'});
-Object.assign(labels,{selecting_aggregator:'Midiendo y eligiendo agregador',delegating:'Cliente agregando',round_pause:'Pausa entre rondas',aggregated:'Agregó esta ronda',centralized:'CenFL · servidor fijo',delegated:'Cliente elegido · relay central',round_robin:'Round-Robin',lottery:'Lotería uniforme',adaptive:'Adaptativa',fedavg:'Media ponderada (FedAvg)',median:'Mediana por coordenada',trimmed_mean:'Media recortada'});
+Object.assign(labels,{selecting_aggregator:'Midiendo y eligiendo agregador',delegating:'Cliente agregando',round_pause:'Pausa entre rondas',aggregated:'Agregó esta ronda',centralized:'CenFL · servidor fijo',delegated:'Cliente elegido · relay central',round_robin:'Round-Robin',lottery:'Lotería uniforme',adaptive:'Adaptativa',fedavg:'Media ponderada (FedAvg)',median:'Mediana por coordenada',trimmed_mean:'Media recortada',geometric_median:'Mediana geom\u00e9trica'});
 labels.evaluating='Evaluando modelo';
+labels.traditional='Aprendizaje tradicional';
+labels.supervised='Supervisado';
 const pages = {overview:'Vista general',clients:'Clientes federados',training:'Entrenamiento',aggregation:'Agregación y elecciones',compare:'IID vs non-IID',data:'Distribución de datos',settings:'Configuración'};
 const blank = text => `<div class="blank">${escapeHTML(text)}</div>`;
 const fact = (name, value) => `<div class="fact"><span>${escapeHTML(name)}</span><strong>${escapeHTML(value ?? '—')}</strong></div>`;
 const kpi = (name, value, note, accent=false, compact=false, spark='') => `<article class="kpi ${accent?'accent':''} ${compact?'compact':''}"><div class="kpi-top">${escapeHTML(name)}<span>${icon(/Accuracy|accuracy/.test(name)?'target':/Loss/.test(name)?'chart':/Cliente/.test(name)?'clients':'layers')}</span></div><strong>${escapeHTML(value)}</strong><small>${escapeHTML(note)}</small>${spark}</article>`;
 
-async function api(path) {
-  const response = await fetch(path, {cache:'no-store', signal:AbortSignal.timeout(8000)});
+async function api(path, timeout=8000) {
+  const response = await fetch(path, {cache:'no-store', signal:AbortSignal.timeout(timeout)});
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -95,6 +97,7 @@ function clientCard(c, detailed=false) {
 }
 
 function renderRoundInspector(r,round,replay,live,election) {
+  const traditional=r.architecture==='traditional';
   const metrics=r.metrics.find(m=>m.round===round), total=r.config.rounds||r.live.total_rounds||0;
   const completed=r.metrics.at(-1)?.round||0, progress=total?Math.min(1,completed/total):0;
   const phase=live?r.live.phase:null, events=(r.live.phase_history||[]).filter(e=>e.round===round);
@@ -103,9 +106,10 @@ function renderRoundInspector(r,round,replay,live,election) {
   signal.textContent=live?'EN VIVO · '+label(phase).toUpperCase():replay?'REVISIÓN · RONDA '+round:r.status==='stale'?'SEÑAL DESACTUALIZADA':'REGISTRO · '+label(r.status).toUpperCase();
   signal.className='stage-signal'+(live?' is-live':['stale','error','interrupted'].includes(r.status)?' is-warning':'');
   document.querySelector('.round-inspector').classList.toggle('is-live',live);
-  setHTML('round-progress',`<div class="round-heading"><svg class="round-orbit" viewBox="0 0 60 60" role="img" aria-label="${Math.round(progress*100)}% de rondas completadas"><circle class="orbit-track" cx="30" cy="30" r="25"/><circle class="orbit-value" cx="30" cy="30" r="25" stroke-dasharray="157.08" stroke-dashoffset="${157.08*(1-progress)}"/><text x="30" y="34" text-anchor="middle">${Math.round(progress*100)}%</text></svg><div><strong>Ronda ${round??'—'}<span class="muted"> / ${total||'—'}</span></strong><small>${replay?'Consulta histórica':live?'Experimento en curso':label(r.status)}<br>${completed} rondas completadas</small></div></div>`);
+  const unit=traditional?'Época':'Ronda';
+  setHTML('round-progress',`<div class="round-heading"><svg class="round-orbit" viewBox="0 0 60 60" role="img" aria-label="${Math.round(progress*100)}% completado"><circle class="orbit-track" cx="30" cy="30" r="25"/><circle class="orbit-value" cx="30" cy="30" r="25" stroke-dasharray="157.08" stroke-dashoffset="${157.08*(1-progress)}"/><text x="30" y="34" text-anchor="middle">${Math.round(progress*100)}%</text></svg><div><strong>${unit} ${round??'—'}<span class="muted"> / ${total||'—'}</span></strong><small>${replay?'Consulta histórica':live?'Experimento en curso':label(r.status)}<br>${completed} ${unit.toLowerCase()}s completadas</small></div></div>`);
   const contributed=r.clients.some(c=>(c.history||[]).some(h=>h.round===round&&h.status==='ok'));
-  const steps=[
+  const steps=traditional ? [['Entrenar en el servidor','collecting',round>0&&metrics?.test_acc!=null],['Evaluar modelo','evaluating',metrics?.test_acc!=null]] : [
     ['Distribuir modelo','distributing',seen('distributing')||contributed],
     ['Entrenar localmente','collecting',seen('collecting')||contributed],
     ...(r.architecture==='delegated'?[['Elegir agregador','selecting_aggregator',!!election]]:[]),
@@ -135,11 +139,12 @@ function renderTopology(r) {
   $('experiment-topology').classList.toggle('motion-paused',!live||!state.motionEnabled||reducedMotion.matches);
   const round=replay?Number(state.topologyRound):(r.status==='live'?r.live.round:rounds.at(-1));
   const attempts=history.filter(e=>e.round===round), election=attempts.at(-1);
-  const delegated=r.architecture==='delegated', supported=['centralized','delegated'].includes(r.architecture||'centralized');
+  const traditional=r.architecture==='traditional';
+  const delegated=r.architecture==='delegated', supported=['centralized','delegated','traditional'].includes(r.architecture||'centralized');
   const selected=delegated?election?.selected:'server';
   renderRoundInspector(r,round,replay,live,election);
   const aggregation=r.config.aggregation||{}, experiment=r.config.experiment||{};
-  const tags=[r.dataset||'Dataset sin reportar',label(r.architecture||'centralized'),label(r.partition),experiment.alpha!=null?`α = ${experiment.alpha}`:null,`${r.model||'Modelo sin reportar'} · ${r.strategy||'Estrategia sin reportar'}`,label(aggregation.method||election?.method||'fedavg'),delegated?label(aggregation.policy||election?.policy):'Agregador fijo',r.config.seed!=null?`Semilla ${r.config.seed}`:null].filter(Boolean);
+  const tags=[r.dataset||'Dataset sin reportar',label(r.architecture||'centralized'),traditional?'Pool privado completo':label(r.partition),experiment.alpha!=null?`α = ${experiment.alpha}`:null,`${r.model||'Modelo sin reportar'} · ${label(r.strategy)}`,traditional?null:label(aggregation.method||election?.method||'fedavg'),traditional?null:delegated?label(aggregation.policy||election?.policy):'Agregador fijo',r.config.seed!=null?`Semilla ${r.config.seed}`:null].filter(Boolean);
   $('topology-tags').innerHTML=tags.map(t=>`<span class="small-badge">${escapeHTML(t)}</span>`).join('');
   if(!supported){$('experiment-topology').innerHTML=blank(`Arquitectura ${r.architecture}: métricas disponibles; todavía no hay un mapa de enlaces registrado para este modo.`);$('experiment-topology')._graphHTML=null;$('topology-caption').textContent='No se infieren enlaces de red de una arquitectura desconocida.';return;}
   const clients=r.clients, H=Math.max(350,clients.length*76+50), cy=H/2, marker='topology-arrow';
@@ -167,15 +172,24 @@ function renderTopology(r) {
     edges+=edge(`M615 ${cy+123} L515 ${cy+28}`,'#77acff',true);
     nodes+=box(615,cy+123,190,'Datos públicos','Consenso + destilación','#77acff','Ejemplos públicos compartidos para alinear probabilidades; los datos privados permanecen locales.');
   }
-  const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker><linearGradient id="node-fill" x2="0" y2="1"><stop stop-color="#1a2d43"/><stop offset="1" stop-color="#112034"/></linearGradient><filter id="particle-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="420" cy="${cy}" r="67" fill="none" stroke="#2e5264" stroke-dasharray="2 7" opacity=".4"/><circle cx="420" cy="${cy}" r="92" fill="none" stroke="#294252" opacity=".2"/>${edges}${nodes}<text class="graph-label" x="263" y="20" text-anchor="middle">APORTES →</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${delegated?'Actualizaciones':'Modelo'}</text>${!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
+  if (traditional) {
+    nodes = box(15,cy,200,'Pool privado','Datos reunidos','#77acff','','database');
+    nodes += `<g class="${live&&phase==='collecting'?'node-training':''}">${box(325,cy,190,'Servidor',live?label(phase):'Entrenamiento local','#77acff')}</g>`;
+    nodes += box(615,cy,190,'Modelo supervisado','Evaluación en test','#48cfcc','','target');
+    edges = edge(`M215 ${cy} L325 ${cy}`,'#77acff',false,live&&phase==='collecting');
+    edges += edge(`M515 ${cy} L615 ${cy}`,'#48cfcc',false,live&&phase==='evaluating');
+  }
+  const graphHTML=`<svg class="experiment-graph" viewBox="0 0 830 ${H}" role="img" aria-label="Grafo del entrenamiento ${escapeHTML(r.dataset)} ronda ${round??'pendiente'}"><defs><marker id="${marker}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7" fill="context-stroke"/></marker><linearGradient id="node-fill" x2="0" y2="1"><stop stop-color="#1a2d43"/><stop offset="1" stop-color="#112034"/></linearGradient><filter id="particle-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="420" cy="${cy}" r="67" fill="none" stroke="#2e5264" stroke-dasharray="2 7" opacity=".4"/><circle cx="420" cy="${cy}" r="92" fill="none" stroke="#294252" opacity=".2"/>${edges}${nodes}<text class="graph-label" x="263" y="20" text-anchor="middle">${traditional?'DATOS LOCALES':'APORTES →'}</text><text class="graph-small" x="563" y="${cy-24}" text-anchor="middle">${traditional?'Evaluaci\u00f3n':delegated?'Actualizaciones':'Modelo'}</text>${!traditional&&!clients.length?'<text x="30" y="100">Esperando clientes registrados</text>':''}</svg>`;
   if($('experiment-topology')._graphHTML!==graphHTML){$('experiment-topology').innerHTML=graphHTML;$('experiment-topology')._graphHTML=graphHTML;}
   const graph=$('experiment-topology').querySelector('.experiment-graph');
   if(graph){if(live&&state.motionEnabled&&!reducedMotion.matches)graph.unpauseAnimations();else graph.pauseAnimations();}
-  $('topology-caption').textContent=`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} ${live?'Fase: '+label(phase)+'. Flechas móviles: operación actual o registrada en los últimos 3 s. ':''}Flechas de vuelta: distribución del modelo. La animación representa operaciones observadas, no paquetes individuales.${replay?' Estados según aportes registrados en esa ronda.':''}`;
+  $('topology-caption').textContent=traditional?`Época ${round??'pendiente'} · El servidor entrena con el pool privado y evalúa con el test separado.`:`${replay?'Consulta histórica':r.status==='live'?'Observación en vivo':'Ejecución guardada'} · Ronda ${round??'pendiente'} · ${delegated?'El cliente elegido calcula; los enlaces pasan por el coordinador. No hay P2P directo.':'El servidor agrega en todas las rondas.'} ${live?'Fase: '+label(phase)+'. Flechas móviles: operación actual o registrada en los últimos 3 s. ':''}Flechas de vuelta: distribución del modelo. La animación representa operaciones observadas, no paquetes individuales.${replay?' Estados según aportes registrados en esa ronda.':''}`;
 }
 
 function renderRun() {
   const r=state.run;if(!r)return;
+  const traditional=r.architecture==='traditional';
+  $('election-overview').closest('.panel').classList.toggle('hidden',traditional);
   renderTopology(r);
   const latest=r.metrics.at(-1)||{}, first=r.metrics[0]||{};
   const connected=r.status==='live'?r.clients.filter(c=>!['offline','rejected','not_connected'].includes(c.status)).length:null;
@@ -189,13 +203,14 @@ function renderRun() {
   $('run-status').className='badge '+(r.status==='live'?'live':r.status==='stale'?'warn':'');
   $('client-count').textContent=r.clients.length;
   const diff=latest.test_acc!=null && first.test_acc!=null?(latest.test_acc-first.test_acc)*100:null;
-  setHTML('kpis',kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp respecto a la ronda 0`,true,false,sparkline(r.metrics,'test_acc','#62e4cb'))+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación del modelo global',false,false,sparkline(r.metrics,'test_loss','#85adff'))+kpi('Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo'));
+  const finalCard=traditional?kpi('F1 macro',fmt(latest.test_f1_macro,3),'Promedio por clase en test'):kpi(r.status==='live'?'Clientes conectados':'Clientes registrados',`${num(connected??r.clients.length)} / ${num(expected)}`,r.status==='live'?'Conexiones observadas por el servidor':'Consulta histórica; sin conexión en vivo');
+  setHTML('kpis',kpi('Accuracy global',pct(latest.test_acc),diff==null?'Esperando evaluación':`${diff>=0?'+':''}${fmt(diff,1)} pp desde la evaluación inicial`,true,false,sparkline(r.metrics,'test_acc','#62e4cb'))+kpi('Loss de test',fmt(latest.test_loss,4),'Evaluación en el conjunto de test',false,false,sparkline(r.metrics,'test_loss','#85adff'))+kpi(traditional?'Épocas completadas':'Rondas completadas',`${num(completed)} / ${num(total)}`,r.status==='live'?`Ahora: ${label(phase).toLowerCase()}`:label(r.status))+finalCard);
   chart('main-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],state.metric,state.metric==='test_acc');
   chart('accuracy-chart',[{rows:r.metrics,color:'#77acff',name:'Modelo global'}],'test_acc',true);
   chart('loss-chart',[{rows:r.metrics,color:'#48cfcc',name:'Modelo global'}],'test_loss');
   $('chart-caption').textContent=`${state.metric==='test_acc'?'Accuracy':'Loss'} de test · ${r.metrics.length} evaluaciones registradas`;
   const elapsed=r.status==='live' && r.live.round_started_at?Date.now()/1000-r.live.round_started_at:null;
-  $('coordinator').innerHTML=`<div class="phase">${escapeHTML(label(phase))}</div><p class="muted">${escapeHTML(r.strategy==='fedavg'?'Promedio ponderado de deltas del modelo.':'Consenso de probabilidades y destilación.')}</p><div class="progress-label"><span>Progreso del experimento</span><strong>${total?Math.round(completed/total*100):0}%</strong></div><div class="progress"><div style="width:${total?Math.min(100,completed/total*100):0}%"></div></div><div class="facts">${fact('Modelo',r.model)}${fact('Parámetros',num(r.model_params))}${fact('Cifrado',r.config.encryption_enabled?'Fernet activo':'Desactivado')}${fact('Ronda actual',r.status==='live'?num(r.live.round):num(completed))}${fact(elapsed==null?'Muestras públicas':'Tiempo de ronda',elapsed==null?num(r.public_samples):fmt(Math.max(0,elapsed),0)+' s')}</div>`;
+  $('coordinator').innerHTML=`<div class="phase">${escapeHTML(label(phase))}</div><p class="muted">${escapeHTML(traditional?'Entrenamiento supervisado sobre el pool privado.':r.strategy==='fedavg'?'Combinaci?n de deltas del modelo.':'Consenso de probabilidades y destilación.')}</p><div class="progress-label"><span>Progreso del experimento</span><strong>${total?Math.round(completed/total*100):0}%</strong></div><div class="progress"><div style="width:${total?Math.min(100,completed/total*100):0}%"></div></div><div class="facts">${fact('Modelo',r.model)}${fact('Parámetros',num(r.model_params))}${fact('Cifrado',r.config.encryption_enabled?'Fernet activo':'Desactivado')}${fact('Ronda actual',r.status==='live'?num(r.live.round):num(completed))}${fact(elapsed==null?'Muestras públicas':'Tiempo de ronda',elapsed==null?num(r.public_samples):fmt(Math.max(0,elapsed),0)+' s')}</div>`;
   $('overview-clients').innerHTML=r.clients.map(c=>clientCard(c)).join('')||blank('Esperando la primera conexión.');
   if(latest.bytes_sent_total!=null) {
     $('coordinator').insertAdjacentHTML('beforeend',`<div class="facts">${fact('Enviado · acumulado',fmt(latest.bytes_sent_total/1024,1)+' KiB')}${fact('Recibido · acumulado',fmt(latest.bytes_received_total/1024,1)+' KiB')}</div><p class="muted footnote">Tramas de aplicación, con cifrado si está activo. No incluye cabeceras TCP/IP.</p>`);
@@ -214,6 +229,18 @@ function renderRun() {
 }
 
 function renderAggregation(r) {
+  if (r.architecture==='traditional') {
+    $('aggregation-title').textContent='Entrenamiento tradicional';
+    $('aggregation-description').textContent='El modelo se actualiza directamente en el servidor con los datos reunidos.';
+    $('aggregation-mode').textContent=label(r.architecture);
+    $('candidate-panel').classList.add('hidden');
+    $('aggregation-kpis').innerHTML='';
+    $('aggregation-flow').innerHTML=blank('El flujo del entrenamiento se observa en Vista general.');
+    $('aggregation-scope').textContent='';
+    $('aggregation-history-title').textContent='Épocas registradas';
+    $('election-table').innerHTML=blank('Consulta Entrenamiento para ver los valores por época.');
+    return;
+  }
   const history=r.aggregation_history||[], last=history.at(-1);
   const delegated=r.architecture==='delegated';
   const completed=history.filter(e=>e.status==='completed');
@@ -246,6 +273,13 @@ function renderAggregation(r) {
     graph.insertAdjacentHTML('beforeend',`<path d="M470 ${center} L575 ${center}" fill="none" stroke="#77acff" stroke-width="2" marker-end="url(#flow-arrow)"/><rect x="580" y="${center-45}" width="160" height="90" rx="12" fill="#142b46" stroke="#77acff"/><text x="660" y="${center-5}" text-anchor="middle">Modelo global</text><text class="graph-small" x="660" y="${center+20}" text-anchor="middle">Evaluado en test</text>`);
   }
   const reason={highest_resource_score:'Mayor puntuación de recursos',next_active_registered_client:'Siguiente cliente activo en el orden registrado',uniform_seeded_draw:'Sorteo uniforme entre candidatos activos'};
+  const scoreLabels = {cpu_free:'CPU libre', ram_free:'RAM libre', network:'Respuesta', reliability:'Fiabilidad', fairness:'Equidad'};
+  const scoreDetail = document.getElementById('score-breakdown');
+  const terms = last?.score_terms?.[last.selected];
+  scoreDetail.hidden = !terms;
+  if (terms) {
+    scoreDetail.innerHTML = `<strong>Score de ${escapeHTML(last.selected)}: ${fmt(last.scores[last.selected],4)}</strong><div class="score-terms">${Object.entries(scoreLabels).map(([key,title])=>`<div><span>${title}</span><strong>${fmt(terms[key],4)}</strong></div>`).join('')}</div>`;
+  }
   $('candidate-table').innerHTML=last?`<p class="muted">${escapeHTML(reason[last.reason]||last.reason)} · ${escapeHTML(label(last.policy))}</p><table><thead><tr><th>Cliente</th><th>CPU usada</th><th>RAM usada</th><th>RTT</th><th>Fiabilidad</th><th>Elegido antes</th><th>Score</th><th>Elección</th></tr></thead><tbody>${(last.candidates||[]).map(c=>`<tr><td>${escapeHTML(c.id)}</td><td>${c.cpu==null?'—':fmt(c.cpu,1)+'%'}</td><td>${c.ram==null?'—':fmt(c.ram,1)+'%'}</td><td>${fmt(c.latency_ms,2)} ms</td><td>${pct(c.reliability)}</td><td>${num(c.selections_before)}</td><td>${fmt(last.scores?.[c.id],4)}</td><td>${c.id===last.selected?'Elegido':'—'}</td></tr>`).join('')}</tbody></table>`:blank(delegated?'Los candidatos aparecerán después de recibir las actualizaciones de la primera ronda.':'No hay elecciones de clientes en una ejecución centralizada.');
   $('election-table').innerHTML=history.length?`<table><thead><tr><th>Ronda</th><th>Intento</th><th>Agregador</th><th>Política</th><th>Método</th><th>Resultado</th><th>Cálculo</th><th>Contribuyentes</th></tr></thead><tbody>${history.slice().reverse().map(e=>`<tr><td>${e.round}</td><td>${e.attempt}</td><td>${escapeHTML(e.selected)}</td><td>${escapeHTML(label(e.policy))}</td><td>${escapeHTML(label(e.method))}</td><td title="${escapeHTML(e.error||'')}">${e.status==='completed'?'Completado':e.status==='failed'?'Fallido':'Pendiente'}</td><td>${e.aggregation_seconds==null?'—':fmt(e.aggregation_seconds*1000,2)+' ms'}</td><td>${escapeHTML(e.contributors?.join(', ')||'—')}</td></tr>`).join('')}</tbody></table>`:blank('Sin elecciones registradas.');
   if(!delegated)$('election-table').innerHTML=centralRounds.length?`<table><thead><tr><th>Ronda</th><th>Agregador</th><th>Método</th><th>Actualizaciones</th><th>Cálculo</th><th>Accuracy</th></tr></thead><tbody>${centralRounds.slice().reverse().map(m=>`<tr><td>${num(m.round)}</td><td>Servidor</td><td>${escapeHTML(label(m.aggregation_method||'fedavg'))}</td><td>${num(m.updates_ok)}</td><td>${fmt(m.aggregation_seconds*1000,2)} ms</td><td>${pct(m.test_acc)}</td></tr>`).join('')}</tbody></table>`:blank('Esperando la primera agregación del servidor.');
@@ -267,7 +301,7 @@ function connectionError(error) {
 
 async function refresh() {
   try {
-    const [catalog,live]=await Promise.all([api('/api/runs'),api('/api/live')]);state.runs=catalog.runs;
+    const [catalog,live]=await Promise.all([api('/api/runs',20000),api('/api/live')]);state.runs=catalog.runs;
     renderConsole(live);
     if(state.followLive)state.id=state.runs.find(r=>r.status==='live')?.id||(state.runs.some(r=>r.id===state.id)?state.id:null);
     else if(!state.runs.some(r=>r.id===state.id)){state.followLive=true;state.id=null;}

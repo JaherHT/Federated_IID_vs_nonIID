@@ -1,5 +1,9 @@
 # Federated Learning: IID vs non-IID (Fashion-MNIST)
 
+**Entrega del examen final:** [reproducción y defensa](EXAMEN_FINAL.md) ·
+[artículo en PDF](paper/articulo.pdf) · [proyecto LaTeX](paper/) ·
+[datos y estadísticas del piloto](paper/results/).
+
 **CenFL centralizado:** inicia `INICIAR_DASHBOARD.cmd` y en otra terminal
 `INICIAR_CENTRALIZADO.cmd --dataset fashion_mnist`. El servidor agrega en todas
 las rondas. También admite KMNIST, MNIST y UCI HAR. [Guía centralizada](CENTRALIZADO.md).

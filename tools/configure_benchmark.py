@@ -5,6 +5,7 @@ python -m tools.configure_benchmark --dataset uci_har --partition dirichlet --al
 import argparse
 import json
 from pathlib import Path
+from common.aggregation import METHODS
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ("fashion_mnist", "kmnist", "uci_har", "mnist")
@@ -67,7 +68,7 @@ def main():
     parser.add_argument("--strategy", choices=["fedavg", "logits"], default="fedavg")
     parser.add_argument("--architecture", choices=["centralized", "delegated"], default="centralized")
     parser.add_argument("--policy", choices=["round_robin", "lottery", "adaptive"], default="adaptive")
-    parser.add_argument("--method", choices=["fedavg", "median", "trimmed_mean"], default="fedavg")
+    parser.add_argument("--method", choices=METHODS, default="fedavg")
     args = parser.parse_args()
     if args.alpha <= 0 or args.rounds < 1:
         parser.error("Alpha y rondas deben ser positivos")

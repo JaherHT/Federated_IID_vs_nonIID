@@ -41,7 +41,7 @@ Ejecuta una después de otra; utilizan el puerto 5097 por defecto:
 .\INICIAR_DEMO.cmd --policy lottery
 .\INICIAR_DEMO.cmd --policy adaptive
 .\INICIAR_DEMO.cmd --dataset uci_har --policy adaptive --method median
-.\INICIAR_DEMO.cmd --dataset mnist --policy round_robin --method trimmed_mean
+.\INICIAR_DEMO.cmd --dataset mnist --policy round_robin --method geometric_median
 .\INICIAR_DEMO.cmd --dataset kmnist --partition dirichlet --alpha 0.5 --policy adaptive
 ```
 
@@ -91,11 +91,14 @@ la adaptativa registra sus mediciones porque los recursos reales varían.
 |---|---|
 | fedavg | Media ponderada por n_train |
 | median | Mediana por coordenada, sin ponderar |
-| trimmed_mean | Ordena por coordenada, quita floor(n*0.25) valores de cada extremo y promedia sin ponderar |
+| geometric_median | Mediana geométrica ponderada por muestras con hasta 20 pasos de Weiszfeld sobre el vector completo |
+| trimmed_mean | Opción compatible con demos previas. Ordena por coordenada, quita floor(n*0.25) valores de cada extremo y promedia sin ponderar |
 
-Con cuatro actualizaciones y recorte de 25 %, trimmed_mean equivale numéricamente
-a la mediana; hay que declararlo al comparar. Con menos de cuatro no se recorta.
-Los tres admiten probabilidades, renormalizadas por fila después de agregar.
+El estudio compara `fedavg`, `median` y `geometric_median`. Con cuatro
+actualizaciones y recorte de 25 %, `trimmed_mean` equivale a la mediana; con
+menos de cuatro no se recorta. Las reglas admiten probabilidades, renormalizadas
+por fila después de agregar. El [artículo](paper/articulo.pdf) justifica las tres
+reglas con referencias y presenta su cruce con las políticas.
 La privacidad diferencial existente solo permite media ponderada: su sensibilidad
 y accountant no se atribuyen a los métodos robustos.
 

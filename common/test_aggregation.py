@@ -29,6 +29,9 @@ class SelectionTests(unittest.TestCase):
         clients[3].update(cpu=0,ram=0,latency_ms=0)
         self.assertEqual(selector.select(clients,'adaptive'),'c4')
         self.assertIn('c4',selector.last_decision['scores'])
+        terms = selector.last_decision['score_terms']['c4']
+        self.assertAlmostEqual(sum(terms.values()), selector.last_decision['scores']['c4'])
+        self.assertAlmostEqual(terms['fairness'], .05)
 
     def test_invalid_or_missing_resource_measurements_are_not_invented(self):
         selector=AggregatorSelector(['c1','c2'])
@@ -50,10 +53,20 @@ class AggregationTests(unittest.TestCase):
 
     def test_probability_aggregation_is_normalized_for_each_method(self):
         updates=[{'n_train':i+1,'probs':np.array([[.8,.1,.1],[.1,.2,.7]],dtype=np.float32)} for i in range(4)]
-        for method in ('fedavg','median','trimmed_mean'):
+        for method in ('fedavg','median','trimmed_mean','geometric_median'):
             result=aggregate_payloads(updates,'logits',method)
             np.testing.assert_allclose(result.sum(axis=1),[1,1],rtol=1e-6)
             self.assertEqual(result.dtype,np.float32)
+
+    def test_geometric_median_uses_joint_parameter_distances(self):
+        vectors = [(0., 0.), (2., 0.), (1., np.sqrt(3)), (1., np.sqrt(3)/3)]
+        updates = [{'n_train': 1, 'delta': {'a': np.array([x], np.float32), 'b': np.array([y], np.float32)}}
+                   for x, y in vectors]
+        geometric = aggregate_payloads(updates, 'fedavg', 'geometric_median')
+        coordinate = aggregate_payloads(updates, 'fedavg', 'median')
+        np.testing.assert_allclose(geometric['a'], [1.], atol=1e-5)
+        np.testing.assert_allclose(geometric['b'], [np.sqrt(3)/3], atol=1e-5)
+        self.assertLess(float(coordinate['b'][0]), float(geometric['b'][0]))
 
     def test_rejects_invalid_shapes_values_and_counts(self):
         good=np.zeros(3,dtype=np.float32)

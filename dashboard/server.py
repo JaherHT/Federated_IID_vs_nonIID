@@ -9,6 +9,7 @@ import csv
 import io
 import json
 import math
+import os
 import time
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).with_name("web")
 TERMINAL = {"completed", "interrupted", "error"}
+RUN_ARTIFACTS = {"run_config.json", "metrics.csv", "live_status.json"}
 
 
 def read_json(path):
@@ -121,6 +123,7 @@ class Repository:
     def __init__(self, runs_root, client_root=None):
         self.runs_root = Path(runs_root).resolve()
         self.client_root = Path(client_root) if client_root is not None else ROOT / ".monitor/clients"
+        self._terminal_runs = {}
 
     def local_clients(self):
         clients = []
@@ -153,31 +156,57 @@ class Repository:
         return visible
 
     def folders(self):
-        folders = set()
-        for name in ("run_config.json", "metrics.csv", "live_status.json"):
-            folders.update(p.parent for p in self.runs_root.rglob(name)
-                           if p.resolve().is_relative_to(self.runs_root))
-        return sorted(folders, key=lambda p: p.stat().st_mtime, reverse=True)
+        for directory, subdirs, filenames in os.walk(self.runs_root, followlinks=False):
+            folder = Path(directory)
+            # The experimental runner stores client telemetry beside its server.
+            if "server" in subdirs and "clients" in subdirs:
+                subdirs.remove("clients")
+            found = RUN_ARTIFACTS.intersection(filenames)
+            if found and (found != {"live_status.json"} or self.is_run(folder)):
+                yield folder
+
+    @staticmethod
+    def is_run(folder):
+        if (folder / "run_config.json").is_file() or (folder / "metrics.csv").is_file():
+            return True
+        live = read_json(folder / "live_status.json")
+        return bool(live) and live.get("role") != "client"
 
     def resolve(self, identifier):
         folder = (self.runs_root / identifier).resolve()
-        if not folder.is_relative_to(self.runs_root) or folder not in self.folders():
+        if not folder.is_relative_to(self.runs_root) or not self.is_run(folder):
             raise ValueError("Ejecución inexistente")
         return folder
 
     def catalog(self):
         result = []
+        terminal_runs = {}
         for folder in self.folders():
+            try:
+                stat = folder.stat()
+            except FileNotFoundError:
+                continue
+            cached = self._terminal_runs.get(folder)
+            if cached and cached[0] == stat.st_mtime_ns:
+                terminal_runs[folder] = cached
+                result.append(cached[1])
+                continue
             status, live, summary = run_state(folder)
             meta = read_json(folder / "run_config.json")
             parts = summary.get("client_partitions", meta.get("client_partitions", {}))
             parts.update({cid: c.get("partition", "") for cid, c in live.get("clients", {}).items()})
-            result.append({"id": folder.relative_to(self.runs_root).as_posix(),
+            entry = {"id": folder.relative_to(self.runs_root).as_posix(),
                            "status": status, "strategy": meta.get("strategy", live.get("strategy", "unknown")),
                            "partition": partition_label(parts), "started_at": meta.get("started_at"),
                            "dataset": meta.get("dataset", live.get("dataset", "unknown")),
                            "architecture": meta.get("config", {}).get("architecture", live.get("architecture", "centralized")),
-                           "updated_at": live.get("updated_at", folder.stat().st_mtime)})
+                           "updated_at": live.get("updated_at", stat.st_mtime)}
+            result.append(entry)
+            # The monitor replaces its status file atomically. A new heartbeat
+            # changes the directory timestamp and invalidates a completed entry.
+            if status in TERMINAL:
+                terminal_runs[folder] = (stat.st_mtime_ns, entry)
+        self._terminal_runs = terminal_runs
         return sorted(result, key=lambda r: (r["status"] == "live", r["updated_at"]), reverse=True)
 
     def details(self, identifier):

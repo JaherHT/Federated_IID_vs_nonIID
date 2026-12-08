@@ -114,6 +114,11 @@ header .eyebrow { font-size: .61rem; letter-spacing: 2px; }
 .event { position: relative; border-left: 1px solid #31475e; padding-left: 18px; margin-left: 5px; }
 .event:before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #68a5d9; position: absolute; top: 20px; left: -3px; }
 .event.warning:before { background: var(--amber); }
+.score-breakdown { margin-top: 18px; padding: 14px; border: 1px solid var(--border); border-radius: 9px; }
+.score-breakdown>strong { color: var(--cyan); font-size: .88rem; }
+.score-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+.score-terms>div { display: flex; justify-content: space-between; gap: 6px; font-size: .72rem; padding: 8px; background: #183246; border-radius: 5px; color: var(--muted); }
+.score-terms strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .chart path.line { stroke-width: 2.7; }
 .chart .chart-area { opacity: .13; }
 .chart .chart-current { stroke-width: 6px; stroke-opacity: .12; }

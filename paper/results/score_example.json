@@ -1,0 +1,97 @@
+{
+  "policy": "adaptive",
+  "selected": "c4",
+  "scores": {
+    "c1": 0.7949099582126529,
+    "c2": 0.7955100987881861,
+    "c3": 0.794814964856625,
+    "c4": 0.8041256114025116
+  },
+  "score_terms": {
+    "c1": {
+      "cpu_free": 0.3,
+      "ram_free": 0.017400000000000016,
+      "network": 0.22750995821265288,
+      "reliability": 0.15,
+      "fairness": 0.1
+    },
+    "c2": {
+      "cpu_free": 0.3,
+      "ram_free": 0.017400000000000016,
+      "network": 0.2281100987881861,
+      "reliability": 0.15,
+      "fairness": 0.1
+    },
+    "c3": {
+      "cpu_free": 0.3,
+      "ram_free": 0.017400000000000016,
+      "network": 0.2274149648566249,
+      "reliability": 0.15,
+      "fairness": 0.1
+    },
+    "c4": {
+      "cpu_free": 0.3,
+      "ram_free": 0.017400000000000016,
+      "network": 0.23672561140251155,
+      "reliability": 0.15,
+      "fairness": 0.1
+    }
+  },
+  "candidates": [
+    {
+      "id": "c1",
+      "active": true,
+      "cpu": 0.0,
+      "ram": 91.3,
+      "latency_ms": 9.885299950838089,
+      "reliability": 1.0,
+      "measured_at": 1796741862.315983,
+      "selections_before": 0
+    },
+    {
+      "id": "c2",
+      "active": true,
+      "cpu": 0.0,
+      "ram": 91.3,
+      "latency_ms": 9.59619996137917,
+      "reliability": 1.0,
+      "measured_at": 1796741862.3142443,
+      "selections_before": 0
+    },
+    {
+      "id": "c3",
+      "active": true,
+      "cpu": 0.0,
+      "ram": 91.3,
+      "latency_ms": 9.931200067512691,
+      "reliability": 1.0,
+      "measured_at": 1796741862.312786,
+      "selections_before": 0
+    },
+    {
+      "id": "c4",
+      "active": true,
+      "cpu": 0.0,
+      "ram": 91.3,
+      "latency_ms": 5.607499973848462,
+      "reliability": 1.0,
+      "measured_at": 1796741862.3175292,
+      "selections_before": 0
+    }
+  ],
+  "reason": "highest_resource_score",
+  "round": 1,
+  "attempt": 1,
+  "method": "fedavg",
+  "status": "completed",
+  "selected_at": 1796741862.3196764,
+  "completed_at": 1796741862.3591552,
+  "aggregation_seconds": 0.0007083999225869775,
+  "request_seconds": 0.03347980009857565,
+  "contributors": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ]
+}

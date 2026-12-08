@@ -1,5 +1,8 @@
 # Avance del examen: cuatro datasets independientes
 
+Este documento conserva la evidencia del avance inicial. El estudio comparativo,
+la demostración reproducible y el artículo están en [EXAMEN_FINAL.md](EXAMEN_FINAL.md).
+
 Se adopta la indicación del equipo de usar **cuatro datasets distintos**. La tabla
 de la consigna compartida dice tres; se usa cuatro por la instrucción explícita
 del usuario. Los cuatro clientes c1–c4 son participantes de cada experimento,
