@@ -1,0 +1,12 @@
+{
+  "client_id": "c1",
+  "architecture": "cnn",
+  "shard_file": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\data\\processed\\fashion_mnist\\dirichlet\\seed_42\\alpha_0.1\\c1.npz",
+  "n_train": 18978,
+  "rounds_done": 3,
+  "final_test_acc": 0.4711,
+  "files": [
+    "final_model.pt",
+    "client_metrics.csv"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "finished_at": "2026-12-03T13:28:52",
+  "dataset": "uci_har",
+  "dataset_display": "UCI HAR",
+  "modality": "tabular",
+  "model_architecture": "mlp_tabular",
+  "model_params": 178310,
+  "strategy": "fedavg",
+  "rounds_completed": 3,
+  "final_test_loss": 0.180987,
+  "final_test_acc": 0.926366,
+  "final_test_f1": 0.925856,
+  "best_test_acc": 0.926366,
+  "best_test_f1": 0.925856,
+  "clients_seen": {
+    "c1": "mlp_tabular",
+    "c2": "mlp_tabular",
+    "c3": "mlp_tabular",
+    "c4": "mlp_tabular"
+  },
+  "misses_per_client": {
+    "c4": 0,
+    "c3": 0,
+    "c1": 0,
+    "c2": 0
+  },
+  "client_partitions": {
+    "c1": "alpha=10 (seed 42)",
+    "c2": "alpha=10 (seed 42)",
+    "c3": "alpha=10 (seed 42)",
+    "c4": "alpha=10 (seed 42)"
+  },
+  "ended": {
+    "reason": "completed",
+    "round": 3
+  }
+}

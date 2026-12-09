@@ -1,0 +1,8 @@
+2026-12-03 13:26:33,631 | INFO    | [c4] config: server=127.0.0.1:5113 dataset=kmnist arch=cnn | shard=C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\kmnist\dirichlet\seed_42\alpha_0.1\c4.npz (12065 samples, alpha=0.1 (seed 42)) | public=none | 20490 params
+2026-12-03 13:26:33,631 | INFO    | [c4] connecting to 127.0.0.1:5113 ...
+2026-12-03 13:26:33,664 | INFO    | [c4] connected: strategy=fedavg | dataset=kmnist | 3 rounds planned, public set 0 samples, 10 classes
+2026-12-03 13:27:05,595 | INFO    | [c4] round 1: delta sent (local_loss=0.21582493396406924 delta_norm=2.401 clipped=False | 21.8 s)
+2026-12-03 13:27:34,393 | INFO    | [c4] round 2: delta sent (local_loss=0.2509721080876059 delta_norm=1.904 clipped=False | 14.8 s)
+2026-12-03 13:28:05,688 | INFO    | [c4] round 3: delta sent (local_loss=0.2195045099835153 delta_norm=1.755 clipped=False | 17.0 s)
+2026-12-03 13:28:20,871 | INFO    | [c4] saved client artifacts: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\kmnist_alpha0.1_seed42\client_out\c4
+2026-12-03 13:28:20,871 | INFO    | [c4] run finished; exiting

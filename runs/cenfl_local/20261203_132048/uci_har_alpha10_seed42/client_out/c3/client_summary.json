@@ -1,0 +1,12 @@
+{
+  "client_id": "c3",
+  "architecture": "mlp_tabular",
+  "shard_file": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\data\\processed\\uci_har\\dirichlet\\seed_42\\alpha_10\\c3.npz",
+  "n_train": 2151,
+  "rounds_done": 3,
+  "final_test_acc": 0.926366,
+  "files": [
+    "final_model.pt",
+    "client_metrics.csv"
+  ]
+}

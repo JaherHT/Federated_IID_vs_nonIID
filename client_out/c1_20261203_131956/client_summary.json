@@ -1,0 +1,12 @@
+{
+  "client_id": "c1",
+  "architecture": "cnn",
+  "shard_file": "data/processed/smoke/c1.npz",
+  "n_train": 2500,
+  "rounds_done": 2,
+  "final_test_acc": 0.76,
+  "files": [
+    "final_model.pt",
+    "client_metrics.csv"
+  ]
+}

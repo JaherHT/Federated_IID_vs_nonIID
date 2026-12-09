@@ -1,0 +1,38 @@
+[
+  {
+    "dataset": "fashion_mnist",
+    "status": "PASS",
+    "train": 58000,
+    "public": 2000,
+    "test": 10000,
+    "partition_scenarios": 5,
+    "verified_hashes": 23
+  },
+  {
+    "dataset": "kmnist",
+    "status": "PASS",
+    "train": 58000,
+    "public": 2000,
+    "test": 10000,
+    "partition_scenarios": 5,
+    "verified_hashes": 23
+  },
+  {
+    "dataset": "uci_har",
+    "status": "PASS",
+    "train": 7112,
+    "public": 240,
+    "test": 2947,
+    "partition_scenarios": 5,
+    "verified_hashes": 23
+  },
+  {
+    "dataset": "mnist",
+    "status": "PASS",
+    "train": 58000,
+    "public": 2000,
+    "test": 10000,
+    "partition_scenarios": 5,
+    "verified_hashes": 23
+  }
+]

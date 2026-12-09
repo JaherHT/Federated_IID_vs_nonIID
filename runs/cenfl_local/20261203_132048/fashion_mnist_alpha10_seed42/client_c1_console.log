@@ -1,0 +1,8 @@
+2026-12-03 13:20:58,910 | INFO    | [c1] config: server=127.0.0.1:5110 dataset=fashion_mnist arch=cnn | shard=C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\fashion_mnist\dirichlet\seed_42\alpha_10\c1.npz (15212 samples, alpha=10 (seed 42)) | public=none | 20490 params
+2026-12-03 13:20:58,912 | INFO    | [c1] connecting to 127.0.0.1:5110 ...
+2026-12-03 13:20:58,938 | INFO    | [c1] connected: strategy=fedavg | dataset=fashion_mnist | 3 rounds planned, public set 0 samples, 10 classes
+2026-12-03 13:21:34,250 | INFO    | [c1] round 1: delta sent (local_loss=0.651225851113055 delta_norm=3.651 clipped=False | 25.7 s)
+2026-12-03 13:22:03,366 | INFO    | [c1] round 2: delta sent (local_loss=0.4158844217783263 delta_norm=1.948 clipped=False | 20.8 s)
+2026-12-03 13:22:30,888 | INFO    | [c1] round 3: delta sent (local_loss=0.3589458656536431 delta_norm=1.744 clipped=False | 19.3 s)
+2026-12-03 13:22:36,815 | INFO    | [c1] saved client artifacts: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\fashion_mnist_alpha10_seed42\client_out\c1
+2026-12-03 13:22:36,815 | INFO    | [c1] run finished; exiting

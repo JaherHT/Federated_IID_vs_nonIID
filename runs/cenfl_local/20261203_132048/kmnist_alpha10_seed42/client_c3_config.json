@@ -1,0 +1,19 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 5112,
+  "client_id": "c3",
+  "architecture": "cnn",
+  "shard_file": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\data\\processed\\kmnist\\dirichlet\\seed_42\\alpha_10\\c3.npz",
+  "public_file": null,
+  "seed": 45,
+  "encryption": {
+    "enabled": true,
+    "key_file": "secret.key"
+  },
+  "connect_timeout_s": 5,
+  "retry_delay_s": 2,
+  "local_metrics": true,
+  "training_override": null,
+  "log_file": null,
+  "out_dir": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\runs\\cenfl_local\\20261203_132048\\kmnist_alpha10_seed42\\client_out\\c3"
+}

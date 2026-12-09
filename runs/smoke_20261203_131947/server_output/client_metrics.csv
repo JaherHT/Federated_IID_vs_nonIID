@@ -1,0 +1,5 @@
+round,client_id,status,n_train,local_loss,local_acc,distill_loss,update_norm,clipped,train_seconds
+1,c2,ok,2500,1.2435,0.7252,,2.1229,False,7.22
+1,c1,ok,2500,1.2339,0.7196,,2.1146,False,7.25
+2,c2,ok,2500,0.7052,0.7868,,0.8635,False,1.53
+2,c1,ok,2500,0.6779,0.7912,,0.9048,False,1.53

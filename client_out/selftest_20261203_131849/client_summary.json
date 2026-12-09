@@ -1,0 +1,11 @@
+{
+  "client_id": "selftest",
+  "architecture": "cnn",
+  "shard_file": "data\\processed\\smoke\\c1.npz",
+  "n_train": 2500,
+  "rounds_done": 3,
+  "final_test_acc": null,
+  "files": [
+    "client_metrics.csv"
+  ]
+}

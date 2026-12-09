@@ -1,0 +1,25 @@
+2026-12-03 13:19:51,249 | INFO    | ======================================================================
+2026-12-03 13:19:51,250 | INFO    | federated server starting | strategy=fedavg | rounds=2 | expected=['c1', 'c2'] | round_timeout=25 s
+2026-12-03 13:19:51,250 | INFO    | training config: {"local_epochs": 1, "kd_epochs": 2, "temperature": 2.0, "batch_size": 64, "lr": 0.001, "optimizer": "adam"}
+2026-12-03 13:19:51,250 | INFO    | dataset: Fashion-MNIST (image, 10 classes, input_shape=[1, 28, 28])
+2026-12-03 13:19:51,251 | INFO    | server model: cnn (20490 parameters)
+2026-12-03 13:19:51,251 | INFO    | public set: 600 samples (data/processed/smoke/public.npz) | test set: data/processed/smoke/test.npz (400 samples)
+2026-12-03 13:19:51,252 | INFO    | output dir: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\smoke_20261203_131947\server_output
+2026-12-03 13:19:51,252 | INFO    | listening on 127.0.0.1:5099
+2026-12-03 13:19:51,754 | INFO    | waiting for clients: have [], waiting for ['c1', 'c2'] (119s left)
+2026-12-03 13:19:56,411 | INFO    | client c1 connected from 127.0.0.1 (n_train=2500, arch=cnn, partition=unknown)
+2026-12-03 13:19:56,418 | INFO    | client c2 connected from 127.0.0.1 (n_train=2500, arch=cnn, partition=unknown)
+2026-12-03 13:19:56,418 | INFO    | run starting with clients: ['c1', 'c2'] (after 5 s)
+2026-12-03 13:20:13,042 | INFO    | round 0 (untrained model): test_loss=2.3506 test_acc=0.0800 test_f1=0.0180
+2026-12-03 13:20:13,042 | INFO    | === ROUND 1/2 ===
+2026-12-03 13:20:13,069 | INFO    | round 1: waiting up to 25 s for 2 client(s)
+2026-12-03 13:20:13,834 | INFO    | round 1: 0/2 update(s) received, 24 s left
+2026-12-03 13:20:19,162 | INFO    | round 1: 0/2 update(s) received, 19 s left
+2026-12-03 13:20:21,529 | INFO    | round 1 done in 8.5 s | 2 update(s) | test_loss=0.8173 test_acc=0.7075 test_f1=0.6821
+2026-12-03 13:20:21,529 | INFO    | === ROUND 2/2 ===
+2026-12-03 13:20:21,558 | INFO    | round 2: waiting up to 25 s for 2 client(s)
+2026-12-03 13:20:22,314 | INFO    | round 2: 0/2 update(s) received, 24 s left
+2026-12-03 13:20:23,985 | INFO    | round 2 done in 2.5 s | 2 update(s) | test_loss=0.6324 test_acc=0.7600 test_f1=0.7615
+2026-12-03 13:20:24,020 | INFO    | saved final model: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\smoke_20261203_131947\server_output\model_final.pt
+2026-12-03 13:20:28,065 | INFO    | saved plot: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\smoke_20261203_131947\server_output\metrics.png
+2026-12-03 13:20:28,393 | INFO    | RUN FINISHED | final test_acc=0.7600 test_f1=0.761538 over 2 round(s)

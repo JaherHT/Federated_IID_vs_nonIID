@@ -1,0 +1,31 @@
+2026-12-03 13:28:26,751 | INFO    | ======================================================================
+2026-12-03 13:28:26,751 | INFO    | federated server starting | strategy=fedavg | rounds=3 | expected=['c1', 'c2', 'c3', 'c4'] | round_timeout=120 s
+2026-12-03 13:28:26,751 | INFO    | training config: {"local_epochs": 1, "kd_epochs": 0, "temperature": 2.0, "batch_size": 64, "lr": 0.001, "optimizer": "adam"}
+2026-12-03 13:28:26,751 | INFO    | dataset: UCI HAR (tabular, 6 classes, input_shape=[561])
+2026-12-03 13:28:26,751 | INFO    | server model: mlp_tabular (178310 parameters)
+2026-12-03 13:28:26,753 | INFO    | public set: none (not used by fedavg) | test set: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\uci_har\test.npz (2947 samples)
+2026-12-03 13:28:26,754 | INFO    | output dir: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\uci_har_alpha10_seed42\server_output
+2026-12-03 13:28:26,754 | INFO    | listening on 127.0.0.1:5114
+2026-12-03 13:28:27,259 | INFO    | waiting for clients: have [], waiting for ['c1', 'c2', 'c3', 'c4'] (119s left)
+2026-12-03 13:28:33,322 | INFO    | client c4 connected from 127.0.0.1 (n_train=1543, arch=mlp_tabular, partition=alpha=10 (seed 42))
+2026-12-03 13:28:33,326 | INFO    | client c3 connected from 127.0.0.1 (n_train=2151, arch=mlp_tabular, partition=alpha=10 (seed 42))
+2026-12-03 13:28:33,474 | INFO    | client c1 connected from 127.0.0.1 (n_train=1975, arch=mlp_tabular, partition=alpha=10 (seed 42))
+2026-12-03 13:28:33,648 | INFO    | client c2 connected from 127.0.0.1 (n_train=1683, arch=mlp_tabular, partition=alpha=10 (seed 42))
+2026-12-03 13:28:33,648 | INFO    | run starting with clients: ['c1', 'c2', 'c3', 'c4'] (after 7 s)
+2026-12-03 13:28:37,471 | INFO    | round 0 (untrained model): test_loss=1.8358 test_acc=0.1544 test_f1=0.0585
+2026-12-03 13:28:37,472 | INFO    | === ROUND 1/3 ===
+2026-12-03 13:28:37,940 | INFO    | round 1: waiting up to 120 s for 4 client(s)
+2026-12-03 13:28:38,709 | INFO    | round 1: 0/4 update(s) received, 119 s left
+2026-12-03 13:28:44,086 | INFO    | round 1: 0/4 update(s) received, 114 s left
+2026-12-03 13:28:45,925 | INFO    | round 1 done in 8.5 s | 4 update(s) | test_loss=0.3987 test_acc=0.8792 test_f1=0.8739
+2026-12-03 13:28:45,925 | INFO    | === ROUND 2/3 ===
+2026-12-03 13:28:46,411 | INFO    | round 2: waiting up to 120 s for 4 client(s)
+2026-12-03 13:28:47,181 | INFO    | round 2: 0/4 update(s) received, 119 s left
+2026-12-03 13:28:47,373 | INFO    | round 2 done in 1.4 s | 4 update(s) | test_loss=0.2039 test_acc=0.9196 test_f1=0.9188
+2026-12-03 13:28:47,375 | INFO    | === ROUND 3/3 ===
+2026-12-03 13:28:47,857 | INFO    | round 3: waiting up to 120 s for 4 client(s)
+2026-12-03 13:28:48,836 | INFO    | round 3: 1/4 update(s) received, 119 s left
+2026-12-03 13:28:49,058 | INFO    | round 3 done in 1.7 s | 4 update(s) | test_loss=0.1810 test_acc=0.9264 test_f1=0.9259
+2026-12-03 13:28:49,074 | INFO    | saved final model: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\uci_har_alpha10_seed42\server_output\model_final.pt
+2026-12-03 13:28:52,185 | INFO    | saved plot: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\uci_har_alpha10_seed42\server_output\metrics.png
+2026-12-03 13:28:52,984 | INFO    | RUN FINISHED | final test_acc=0.9264 test_f1=0.925856 over 3 round(s)

@@ -1,0 +1,44 @@
+2026-12-03 13:20:52,721 | INFO    | ======================================================================
+2026-12-03 13:20:52,721 | INFO    | federated server starting | strategy=fedavg | rounds=3 | expected=['c1', 'c2', 'c3', 'c4'] | round_timeout=120 s
+2026-12-03 13:20:52,721 | INFO    | training config: {"local_epochs": 1, "kd_epochs": 0, "temperature": 2.0, "batch_size": 64, "lr": 0.001, "optimizer": "adam"}
+2026-12-03 13:20:52,721 | INFO    | dataset: Fashion-MNIST (image, 10 classes, input_shape=[1, 28, 28])
+2026-12-03 13:20:52,726 | INFO    | server model: cnn (20490 parameters)
+2026-12-03 13:20:52,726 | INFO    | public set: none (not used by fedavg) | test set: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\fashion_mnist\test.npz (10000 samples)
+2026-12-03 13:20:52,727 | INFO    | output dir: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\fashion_mnist_alpha10_seed42\server_output
+2026-12-03 13:20:52,727 | INFO    | listening on 127.0.0.1:5110
+2026-12-03 13:20:53,229 | INFO    | waiting for clients: have [], waiting for ['c1', 'c2', 'c3', 'c4'] (119s left)
+2026-12-03 13:20:58,771 | INFO    | client c3 connected from 127.0.0.1 (n_train=15736, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:20:58,935 | INFO    | client c1 connected from 127.0.0.1 (n_train=15212, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:20:59,006 | INFO    | client c4 connected from 127.0.0.1 (n_train=14105, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:20:59,009 | INFO    | client c2 connected from 127.0.0.1 (n_train=14947, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:20:59,011 | INFO    | run starting with clients: ['c1', 'c2', 'c3', 'c4'] (after 6 s)
+2026-12-03 13:21:02,252 | INFO    | round 0 (untrained model): test_loss=2.3458 test_acc=0.0991 test_f1=0.0221
+2026-12-03 13:21:02,252 | INFO    | === ROUND 1/3 ===
+2026-12-03 13:21:02,287 | INFO    | round 1: waiting up to 120 s for 4 client(s)
+2026-12-03 13:21:03,052 | INFO    | round 1: 0/4 update(s) received, 119 s left
+2026-12-03 13:21:08,386 | INFO    | round 1: 0/4 update(s) received, 114 s left
+2026-12-03 13:21:13,799 | INFO    | round 1: 0/4 update(s) received, 108 s left
+2026-12-03 13:21:19,134 | INFO    | round 1: 0/4 update(s) received, 103 s left
+2026-12-03 13:21:24,484 | INFO    | round 1: 0/4 update(s) received, 98 s left
+2026-12-03 13:21:29,819 | INFO    | round 1: 0/4 update(s) received, 92 s left
+2026-12-03 13:21:35,168 | INFO    | round 1: 3/4 update(s) received, 87 s left
+2026-12-03 13:21:37,027 | INFO    | round 1 done in 34.8 s | 4 update(s) | test_loss=0.4609 test_acc=0.8385 test_f1=0.8381
+2026-12-03 13:21:37,027 | INFO    | === ROUND 2/3 ===
+2026-12-03 13:21:37,096 | INFO    | round 2: waiting up to 120 s for 4 client(s)
+2026-12-03 13:21:37,856 | INFO    | round 2: 0/4 update(s) received, 119 s left
+2026-12-03 13:21:43,251 | INFO    | round 2: 0/4 update(s) received, 114 s left
+2026-12-03 13:21:48,571 | INFO    | round 2: 0/4 update(s) received, 109 s left
+2026-12-03 13:21:53,917 | INFO    | round 2: 0/4 update(s) received, 103 s left
+2026-12-03 13:21:59,271 | INFO    | round 2: 0/4 update(s) received, 98 s left
+2026-12-03 13:22:05,929 | INFO    | round 2 done in 28.9 s | 4 update(s) | test_loss=0.3942 test_acc=0.8591 test_f1=0.8584
+2026-12-03 13:22:05,929 | INFO    | === ROUND 3/3 ===
+2026-12-03 13:22:05,995 | INFO    | round 3: waiting up to 120 s for 4 client(s)
+2026-12-03 13:22:06,774 | INFO    | round 3: 0/4 update(s) received, 119 s left
+2026-12-03 13:22:12,138 | INFO    | round 3: 0/4 update(s) received, 114 s left
+2026-12-03 13:22:17,462 | INFO    | round 3: 0/4 update(s) received, 109 s left
+2026-12-03 13:22:22,821 | INFO    | round 3: 0/4 update(s) received, 103 s left
+2026-12-03 13:22:28,174 | INFO    | round 3: 0/4 update(s) received, 98 s left
+2026-12-03 13:22:33,755 | INFO    | round 3 done in 27.8 s | 4 update(s) | test_loss=0.3644 test_acc=0.8719 test_f1=0.8712
+2026-12-03 13:22:33,769 | INFO    | saved final model: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\fashion_mnist_alpha10_seed42\server_output\model_final.pt
+2026-12-03 13:22:36,770 | INFO    | saved plot: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\fashion_mnist_alpha10_seed42\server_output\metrics.png
+2026-12-03 13:22:37,129 | INFO    | RUN FINISHED | final test_acc=0.8719 test_f1=0.871217 over 3 round(s)

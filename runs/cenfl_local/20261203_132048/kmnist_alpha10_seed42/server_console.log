@@ -1,0 +1,45 @@
+2026-12-03 13:24:32,900 | INFO    | ======================================================================
+2026-12-03 13:24:32,900 | INFO    | federated server starting | strategy=fedavg | rounds=3 | expected=['c1', 'c2', 'c3', 'c4'] | round_timeout=120 s
+2026-12-03 13:24:32,900 | INFO    | training config: {"local_epochs": 1, "kd_epochs": 0, "temperature": 2.0, "batch_size": 64, "lr": 0.001, "optimizer": "adam"}
+2026-12-03 13:24:32,900 | INFO    | dataset: KMNIST (image, 10 classes, input_shape=[1, 28, 28])
+2026-12-03 13:24:32,900 | INFO    | server model: cnn (20490 parameters)
+2026-12-03 13:24:32,900 | INFO    | public set: none (not used by fedavg) | test set: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\kmnist\test.npz (10000 samples)
+2026-12-03 13:24:32,902 | INFO    | output dir: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\kmnist_alpha10_seed42\server_output
+2026-12-03 13:24:32,902 | INFO    | listening on 127.0.0.1:5112
+2026-12-03 13:24:33,412 | INFO    | waiting for clients: have [], waiting for ['c1', 'c2', 'c3', 'c4'] (119s left)
+2026-12-03 13:24:38,740 | INFO    | client c3 connected from 127.0.0.1 (n_train=16909, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:24:38,766 | INFO    | client c4 connected from 127.0.0.1 (n_train=14419, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:24:38,778 | INFO    | client c2 connected from 127.0.0.1 (n_train=14464, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:24:38,799 | INFO    | client c1 connected from 127.0.0.1 (n_train=14208, arch=cnn, partition=alpha=10 (seed 42))
+2026-12-03 13:24:38,799 | INFO    | run starting with clients: ['c1', 'c2', 'c3', 'c4'] (after 6 s)
+2026-12-03 13:24:44,441 | INFO    | round 0 (untrained model): test_loss=2.3141 test_acc=0.1189 test_f1=0.0618
+2026-12-03 13:24:44,441 | INFO    | === ROUND 1/3 ===
+2026-12-03 13:24:44,496 | INFO    | round 1: waiting up to 120 s for 4 client(s)
+2026-12-03 13:24:45,262 | INFO    | round 1: 0/4 update(s) received, 119 s left
+2026-12-03 13:24:50,618 | INFO    | round 1: 0/4 update(s) received, 114 s left
+2026-12-03 13:24:55,953 | INFO    | round 1: 0/4 update(s) received, 109 s left
+2026-12-03 13:25:01,283 | INFO    | round 1: 0/4 update(s) received, 103 s left
+2026-12-03 13:25:06,634 | INFO    | round 1: 0/4 update(s) received, 98 s left
+2026-12-03 13:25:11,956 | INFO    | round 1: 0/4 update(s) received, 93 s left
+2026-12-03 13:25:17,301 | INFO    | round 1: 3/4 update(s) received, 87 s left
+2026-12-03 13:25:19,336 | INFO    | round 1 done in 34.9 s | 4 update(s) | test_loss=0.6842 test_acc=0.7858 test_f1=0.7877
+2026-12-03 13:25:19,336 | INFO    | === ROUND 2/3 ===
+2026-12-03 13:25:19,399 | INFO    | round 2: waiting up to 120 s for 4 client(s)
+2026-12-03 13:25:20,163 | INFO    | round 2: 0/4 update(s) received, 119 s left
+2026-12-03 13:25:25,531 | INFO    | round 2: 0/4 update(s) received, 114 s left
+2026-12-03 13:25:30,861 | INFO    | round 2: 0/4 update(s) received, 109 s left
+2026-12-03 13:25:36,184 | INFO    | round 2: 0/4 update(s) received, 103 s left
+2026-12-03 13:25:41,525 | INFO    | round 2: 0/4 update(s) received, 98 s left
+2026-12-03 13:25:47,417 | INFO    | round 2 done in 28.1 s | 4 update(s) | test_loss=0.4816 test_acc=0.8504 test_f1=0.8513
+2026-12-03 13:25:47,417 | INFO    | === ROUND 3/3 ===
+2026-12-03 13:25:47,483 | INFO    | round 3: waiting up to 120 s for 4 client(s)
+2026-12-03 13:25:48,262 | INFO    | round 3: 0/4 update(s) received, 119 s left
+2026-12-03 13:25:53,613 | INFO    | round 3: 0/4 update(s) received, 114 s left
+2026-12-03 13:25:58,966 | INFO    | round 3: 0/4 update(s) received, 109 s left
+2026-12-03 13:26:04,313 | INFO    | round 3: 0/4 update(s) received, 103 s left
+2026-12-03 13:26:09,666 | INFO    | round 3: 0/4 update(s) received, 98 s left
+2026-12-03 13:26:15,227 | INFO    | round 3: 3/4 update(s) received, 92 s left
+2026-12-03 13:26:17,089 | INFO    | round 3 done in 29.7 s | 4 update(s) | test_loss=0.3989 test_acc=0.8807 test_f1=0.8809
+2026-12-03 13:26:17,100 | INFO    | saved final model: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\kmnist_alpha10_seed42\server_output\model_final.pt
+2026-12-03 13:26:20,430 | INFO    | saved plot: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\kmnist_alpha10_seed42\server_output\metrics.png
+2026-12-03 13:26:20,784 | INFO    | RUN FINISHED | final test_acc=0.8807 test_f1=0.880939 over 3 round(s)

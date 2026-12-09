@@ -1,0 +1,4 @@
+round,wall_s,clients_alive,updates_ok,test_loss,test_acc,agg_norm,dp_sigma,epsilon_spent,test_f1
+0,0.0,2,0,2.350577,0.08,,,,0.017978
+1,8.49,2,2,0.817344,0.7075,2.0896,,,0.682131
+2,2.45,2,2,0.632381,0.76,0.8338,,,0.761538

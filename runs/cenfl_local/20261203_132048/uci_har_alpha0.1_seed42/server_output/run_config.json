@@ -1,0 +1,67 @@
+{
+  "started_at": "2026-12-03T13:29:06",
+  "config": {
+    "network": {
+      "host": "127.0.0.1",
+      "port": 5115
+    },
+    "strategy": "fedavg",
+    "seed": 42,
+    "rounds": 3,
+    "expected_clients": 4,
+    "expected_client_ids": [
+      "c1",
+      "c2",
+      "c3",
+      "c4"
+    ],
+    "min_clients": 4,
+    "start_timeout_s": 120,
+    "round_timeout_s": 120.0,
+    "training": {
+      "local_epochs": 1,
+      "kd_epochs": 0,
+      "temperature": 2.0,
+      "batch_size": 64,
+      "lr": 0.001,
+      "optimizer": "adam"
+    },
+    "model": {
+      "architecture": "mlp_tabular",
+      "distill_epochs": 0,
+      "distill_lr": 0.001
+    },
+    "dp": {
+      "enabled": false,
+      "clip_norm": 1.0,
+      "noise_sigma": 0.0,
+      "target_delta": 1e-05
+    },
+    "encryption": {
+      "enabled": true,
+      "key_file": "secret.key"
+    },
+    "paths": {
+      "public_file": null,
+      "test_file": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\data\\processed\\uci_har\\test.npz",
+      "out_dir": "C:\\Users\\mayte.otavalo\\Desktop\\MAYTE\\MACHINE\\Federated_IID_vs_nonIID\\runs\\cenfl_local\\20261203_132048\\uci_har_alpha0.1_seed42\\server_output"
+    }
+  },
+  "dataset": "uci_har",
+  "dataset_display": "UCI HAR",
+  "modality": "tabular",
+  "num_classes": 6,
+  "input_shape": [
+    561
+  ],
+  "strategy": "fedavg",
+  "model_architecture": "mlp_tabular",
+  "model_params": 178310,
+  "public_samples": 0,
+  "client_partitions": {
+    "c1": "alpha=0.1 (seed 42)",
+    "c2": "alpha=0.1 (seed 42)",
+    "c3": "alpha=0.1 (seed 42)",
+    "c4": "alpha=0.1 (seed 42)"
+  }
+}

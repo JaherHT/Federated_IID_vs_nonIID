@@ -1,0 +1,37 @@
+{
+  "finished_at": "2026-12-03T13:24:26",
+  "dataset": "fashion_mnist",
+  "dataset_display": "Fashion-MNIST",
+  "modality": "image",
+  "model_architecture": "cnn",
+  "model_params": 20490,
+  "strategy": "fedavg",
+  "rounds_completed": 3,
+  "final_test_loss": 4.486101,
+  "final_test_acc": 0.4711,
+  "final_test_f1": 0.35054,
+  "best_test_acc": 0.4711,
+  "best_test_f1": 0.35054,
+  "clients_seen": {
+    "c1": "cnn",
+    "c2": "cnn",
+    "c3": "cnn",
+    "c4": "cnn"
+  },
+  "misses_per_client": {
+    "c4": 0,
+    "c2": 0,
+    "c3": 0,
+    "c1": 0
+  },
+  "client_partitions": {
+    "c1": "alpha=0.1 (seed 42)",
+    "c2": "alpha=0.1 (seed 42)",
+    "c3": "alpha=0.1 (seed 42)",
+    "c4": "alpha=0.1 (seed 42)"
+  },
+  "ended": {
+    "reason": "completed",
+    "round": 3
+  }
+}

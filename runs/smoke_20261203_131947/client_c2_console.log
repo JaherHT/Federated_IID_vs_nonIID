@@ -1,0 +1,7 @@
+2026-12-03 13:19:56,401 | INFO    | [c2] config: server=127.0.0.1:5099 dataset=fashion_mnist arch=cnn | shard=data/processed/smoke/c2.npz (2500 samples, unknown) | public=data/processed/smoke/public.npz (600 samples) | 20490 params
+2026-12-03 13:19:56,401 | INFO    | [c2] connecting to 127.0.0.1:5099 ...
+2026-12-03 13:19:56,418 | INFO    | [c2] connected: strategy=fedavg | dataset=fashion_mnist | 2 rounds planned, public set 600 samples, 10 classes
+2026-12-03 13:20:20,930 | INFO    | [c2] round 1: delta sent (local_loss=1.2434934362769128 delta_norm=2.123 clipped=False | 7.2 s)
+2026-12-03 13:20:23,875 | INFO    | [c2] round 2: delta sent (local_loss=0.7052115231752396 delta_norm=0.863 clipped=False | 1.5 s)
+2026-12-03 13:20:28,116 | INFO    | [c2] saved client artifacts: client_out\c2_20261203_131956
+2026-12-03 13:20:28,117 | INFO    | [c2] run finished; exiting

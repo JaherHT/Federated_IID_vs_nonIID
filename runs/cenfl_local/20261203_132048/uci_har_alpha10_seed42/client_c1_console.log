@@ -1,0 +1,8 @@
+2026-12-03 13:28:33,451 | INFO    | [c1] config: server=127.0.0.1:5114 dataset=uci_har arch=mlp_tabular | shard=C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\data\processed\uci_har\dirichlet\seed_42\alpha_10\c1.npz (1975 samples, alpha=10 (seed 42)) | public=none | 178310 params
+2026-12-03 13:28:33,451 | INFO    | [c1] connecting to 127.0.0.1:5114 ...
+2026-12-03 13:28:33,476 | INFO    | [c1] connected: strategy=fedavg | dataset=uci_har | 3 rounds planned, public set 0 samples, 6 classes
+2026-12-03 13:28:45,644 | INFO    | [c1] round 1: delta sent (local_loss=0.8055534208974531 delta_norm=2.945 clipped=False | 7.6 s)
+2026-12-03 13:28:47,173 | INFO    | [c1] round 2: delta sent (local_loss=0.3306749660161234 delta_norm=2.293 clipped=False | 0.5 s)
+2026-12-03 13:28:48,424 | INFO    | [c1] round 3: delta sent (local_loss=0.2281757814268912 delta_norm=1.838 clipped=False | 0.5 s)
+2026-12-03 13:28:52,615 | INFO    | [c1] saved client artifacts: C:\Users\mayte.otavalo\Desktop\MAYTE\MACHINE\Federated_IID_vs_nonIID\runs\cenfl_local\20261203_132048\uci_har_alpha10_seed42\client_out\c1
+2026-12-03 13:28:52,615 | INFO    | [c1] run finished; exiting
